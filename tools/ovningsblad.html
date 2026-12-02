@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Övningsblad Sverigekartan</title>
+<!-- Skrivs ut till ovningsblad.pdf av tools/make_pdf.js -->
+<style>
+@page{size:A4;margin:11mm 12mm}
+*{box-sizing:border-box}
+body{margin:0;font:11pt/1.35 "Helvetica Neue",Arial,sans-serif;color:#14213d}
+.page{height:275mm;display:grid;grid-template-columns:118mm 1fr;gap:7mm;page-break-after:always;overflow:hidden}
+.page:last-child{page-break-after:auto}
+.page.one{display:block}
+h1{font-size:20pt;margin:0 0 1mm;letter-spacing:-.02em}
+h2{font-size:13pt;margin:0 0 2mm}
+.sub{color:#566179;font-size:9.5pt;margin:0 0 4mm}
+.map svg{width:118mm;height:251mm;display:block}
+.lines{display:grid;gap:0}
+.ln{display:grid;grid-template-columns:7mm 1fr;align-items:end;height:9.4mm;border-bottom:.3mm solid #b9c0cc}
+.ln b{font-size:10.5pt;align-self:center;padding-top:3mm}
+.ln span{font-size:10.5pt;padding-bottom:1mm}
+.key .ln{height:8.6mm}
+.mk{display:inline-flex;width:6mm;height:6mm;border-radius:50%;background:#fff;border:.35mm solid #14213d;align-items:center;justify-content:center;font-size:8pt;font-weight:700}
+.mk.r{background:#2770b3;border-color:#2770b3;color:#fff}
+.mk.s{border-radius:1.2mm;background:#14213d;color:#fff}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10mm}
+.box{border:.35mm solid #14213d;border-radius:3mm;padding:3mm 4mm;margin:5mm 0}
+.box p{margin:0 0 1.5mm}
+.q{margin:0 0 1mm}
+.blank{border-bottom:.3mm solid #b9c0cc;height:8mm;margin-bottom:2.5mm}
+.small{font-size:8pt;color:#566179}
+</style>
+</head>
+<body>
+<script src="../mapdata.js"></script>
+<script>
+{
+const D = window.MAPDATA;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const L = D.landskap.slice().sort((a, b) => a.letter.localeCompare(b.letter));
+const LAND = ['#f3d6a2', '#cfe3ad', '#f1c2bd', '#dccfee', '#f5e6a3'];
+
+function map(withNames) {
+  const v = D.view;
+  let o = `<svg viewBox="${v.join(' ')}" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="${v[2]}" height="${v[3]}" fill="#e3eff8"/>`;
+  o += D.neighbors.map(n => `<path d="${n.d}" fill="#f2f1ec" stroke="#bdbab0" stroke-width="1"/>`).join('');
+  o += D.landskap.map(l => `<path d="${l.d}" fill="${withNames ? LAND[l.color] : '#fff'}" stroke="#4a4338" stroke-width="1.1" stroke-linejoin="round"/>`).join('');
+  o += `<path d="${D.sweden}" fill="none" stroke="#14213d" stroke-width="2"/>`;
+  o += D.rivers.map(r => `<path d="${r.d}" fill="none" stroke="#2770b3" stroke-width="2.4" stroke-linejoin="round"/>`).join('');
+  o += D.lakes.map(s => `<path d="${s.d}" fill="#86bfe7" stroke="#2770b3" stroke-width="1" fill-rule="evenodd"/>`).join('');
+  for (const l of D.landskap) {
+    const [x, y] = l.label;
+    if (l.outside) o += `<line x1="${l.center[0]}" y1="${l.center[1]}" x2="${x}" y2="${y}" stroke="#14213d" stroke-width="1.3"/>`;
+    o += withNames
+      ? `<text x="${x}" y="${y + 5}" font-size="15" font-weight="700" text-anchor="middle" fill="#14213d" stroke="#fff" stroke-width="4" paint-order="stroke" font-family="Arial">${esc(l.name)}</text>`
+      : `<circle cx="${x}" cy="${y}" r="13" fill="#fff" stroke="#14213d" stroke-width="2"/><text x="${x}" y="${y + 6}" font-size="17" font-weight="700" text-anchor="middle" fill="#14213d" font-family="Arial">${l.letter}</text>`;
+  }
+  for (const s of D.lakes) {
+    const [x, y] = s.badge;
+    if (Math.hypot(x - s.anchor[0], y - s.anchor[1]) > 14) o += `<line x1="${s.anchor[0]}" y1="${s.anchor[1]}" x2="${x}" y2="${y}" stroke="#14213d" stroke-width="1.3"/>`;
+    o += `<rect x="${x - 12}" y="${y - 12}" width="24" height="24" rx="5" fill="#14213d" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y + 6}" font-size="16" font-weight="700" text-anchor="middle" fill="#fff" font-family="Arial">${s.num}</text>`;
+  }
+  for (const r of D.rivers) {
+    const [x, y] = r.anchor;
+    o += `<circle cx="${x}" cy="${y}" r="12.5" fill="#2770b3" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y + 6}" font-size="16" font-weight="700" text-anchor="middle" fill="#fff" font-family="Arial">${r.num}</text>`;
+  }
+  return o + '</svg>';
+}
+const lines = (list, mk, fill) => `<div class="lines">${list.map(it => `<div class="ln"><b>${mk(it)}</b><span>${fill ? esc(it.name) : ''}</span></div>`).join('')}</div>`;
+const mkL = l => `<span class="mk">${l.letter}</span>`, mkR = r => `<span class="mk r">${r.num}</span>`, mkS = s => `<span class="mk s">${s.num}</span>`;
+
+document.body.insertAdjacentHTML('beforeend', `
+<section class="page">
+  <div class="map">${map(false)}</div>
+  <div><h1>Sverigekartan</h1><p class="sub">Namn: ____________________</p>
+  <h2>Landskap <span class="small">(minst 13 av 25)</span></h2>${lines(L, mkL, false)}</div>
+</section>
+<section class="page one">
+  <div class="cols">
+    <div><h2>Älvar <span class="small">(minst 8 av 14)</span></h2>${lines(D.rivers, mkR, false)}</div>
+    <div><h2>Sjöar <span class="small">(minst 6 av 9)</span></h2>${lines(D.lakes, mkS, false)}
+      <div class="box"><p><b>Så här funkar bladet</b></p><p>Bokstäverna på kartan är landskap. De blå ringarna är älvar och de mörka fyrkanterna är sjöar, numrerade som på bladet från skolan.</p><p>Facit finns på de två sista sidorna.</p></div>
+    </div>
+  </div>
+  <h2 style="margin-top:7mm">Bra att kunna</h2>
+  <p class="q">Vilka är Sveriges tre landsdelar?</p><div class="blank"></div>
+  <p class="q">I vilken landsdel bor nästan hälften av alla i Sverige?</p><div class="blank"></div>
+  <p class="q">Vilken är Sveriges huvudstad, och i vilken landsdel ligger den?</p><div class="blank"></div>
+  <p class="q">Vilken landsdel är störst men har få invånare?</p><div class="blank"></div>
+  <p class="q">Hur många kommuner har Sverige? Nämn något som kommunerna sköter.</p><div class="blank"></div>
+</section>
+<section class="page">
+  <div class="map">${map(true)}</div>
+  <div class="key"><h1>Facit</h1><p class="sub">Kartdata © OpenStreetMap-bidragsgivare, Natural Earth</p>
+    <h2>Landskap</h2>${lines(L, mkL, true)}</div>
+</section>
+<section class="page one key">
+  <h1>Facit</h1>
+  <div class="cols">
+    <div><h2>Älvar</h2>${lines(D.rivers, mkR, true)}</div>
+    <div><h2>Sjöar</h2>${lines(D.lakes, mkS, true)}
+      <h2 style="margin-top:7mm">Bra att kunna</h2>
+      <p>Götaland, Svealand och Norrland.</p><p>Götaland.</p><p>Stockholm, i Svealand.</p><p>Norrland.</p><p>290 kommuner. De sköter till exempel skola, äldrevård, vatten och bibliotek.</p>
+    </div>
+  </div>
+</section>`);
+}
+</script>
+</body>
+</html>

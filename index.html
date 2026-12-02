@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plugga Sverigekartan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: a ten-year-old practising for a geography test
+   IDEA the classroom wall map of Sweden: pastel landskap, blue water, numbered rivers and lakes
+   PICTURE the map itself, filling the screen, every landskap, river and lake tappable
+   COLOUR sea blue ground, pastel land, navy ink; orange marks "the one asked about", green right, red wrong
+   TYPE Lexend 700 for names and questions, Lexend 400 for text
+   LAYOUT laptop: map left at full height, 390px panel right; phone: map on top, panel below */
+:root{color-scheme:light dark;
+--sea:light-dark(#cfe5f4,#0f2738);--sea-ink:light-dark(#4d7fa3,#7fa9c8);
+--nb:light-dark(#efede6,#1d2227);--nb-line:light-dark(#cbc8bd,#353c44);--nb-ink:light-dark(#8c887c,#7c848d);
+--l0:light-dark(#f3d6a2,#7a6440);--l1:light-dark(#cfe3ad,#4d6a45);--l2:light-dark(#f1c2bd,#74504c);--l3:light-dark(#dccfee,#5c5178);--l4:light-dark(#f5e6a3,#6f6a3c);
+--pG:light-dark(#f6b49b,#7f4636);--pS:light-dark(#f4dc79,#71662c);--pN:light-dark(#9fd3ad,#386a48);
+--border:light-dark(rgba(70,58,44,.55),rgba(5,10,14,.85));--coast:light-dark(#4a4338,#a8bccb);
+--water:light-dark(#86bfe7,#3b82b8);--river:light-dark(#2770b3,#73b6ea);
+--ink:light-dark(#14213d,#e8eef6);--muted:light-dark(#566179,#9da9ba);--halo:light-dark(rgba(255,255,255,.9),rgba(9,16,22,.9));
+--bg:light-dark(#f7f8fb,#0c1117);--panel:light-dark(#ffffff,#131a22);--line:light-dark(#dde2ea,#28313c);--chip:light-dark(#eef1f6,#1b232d);
+--hl:light-dark(#ff7417,#ff9548);--ok:light-dark(#178a43,#4cc982);--bad:light-dark(#cf3535,#ff6f6f);--mid:light-dark(#d99a00,#f0bd3a);
+--navy:light-dark(#14213d,#e8eef6);--on-navy:light-dark(#ffffff,#0c1117)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Lexend,system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+.app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.top{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding:10px max(2vw,16px,env(safe-area-inset-right,0px)) 10px max(2vw,16px,env(safe-area-inset-left,0px));padding-top:calc(10px + env(safe-area-inset-top,0px));background:var(--panel);border-bottom:1px solid var(--line)}
+.top h1{font-size:22px;line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
+.prog{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);white-space:nowrap}
+.prog b{color:var(--ink)}
+.prog .bar{width:90px;height:8px;border-radius:4px;background:var(--chip);overflow:hidden}
+.prog .bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .4s}
+.modes{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.modes button{border:0;background:transparent;padding:8px 13px;border-radius:999px;font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap;min-height:40px}
+.modes button:hover{background:var(--chip)}
+.modes button[aria-selected=true]{background:var(--navy);color:var(--on-navy)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 390px;min-height:0}
+.mapwrap{position:relative;background:var(--sea);min-height:0;overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#map.dragging{cursor:grabbing}
+.panel{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:20px 22px calc(24px + env(safe-area-inset-bottom,0px))}
+/* map */
+.sea{fill:var(--sea)}
+.nb path{fill:var(--nb);stroke:var(--nb-line);stroke-width:.8px;vector-effect:non-scaling-stroke}
+.ls{stroke:var(--border);stroke-width:.9px;vector-effect:non-scaling-stroke;stroke-linejoin:round;transition:fill .25s}
+.c0{fill:var(--l0)}.c1{fill:var(--l1)}.c2{fill:var(--l2)}.c3{fill:var(--l3)}.c4{fill:var(--l4)}
+.show-parts .pG{fill:var(--pG)}.show-parts .pS{fill:var(--pS)}.show-parts .pN{fill:var(--pN)}
+.coast{fill:none;stroke:var(--coast);stroke-width:1.3px;vector-effect:non-scaling-stroke;stroke-linejoin:round;pointer-events:none}
+.parts path{fill:none;stroke:var(--ink);stroke-width:2.6px;vector-effect:non-scaling-stroke;stroke-linejoin:round;display:none;pointer-events:none}
+.show-parts .parts path{display:block}
+.rv{fill:none;stroke:var(--river);stroke-width:1.8px;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+.rvhit{fill:none;stroke:transparent;stroke-width:22px;vector-effect:non-scaling-stroke;pointer-events:stroke;cursor:pointer}
+.lk{fill:var(--water);stroke:var(--river);stroke-width:.8px;vector-effect:non-scaling-stroke;fill-rule:evenodd;cursor:pointer}
+.ls{cursor:pointer}
+.ls.is-sel,.ls.is-target{fill:var(--hl)}
+.ls.is-right{fill:var(--ok)}.ls.is-wrong{fill:var(--bad)}
+.rv.is-sel,.rv.is-target{stroke:var(--hl);stroke-width:5px}
+.rv.is-right{stroke:var(--ok);stroke-width:5px}.rv.is-wrong{stroke:var(--bad);stroke-width:5px}
+.lk.is-sel,.lk.is-target{fill:var(--hl);stroke:var(--hl);stroke-width:2.5px}
+.lk.is-right{fill:var(--ok);stroke:var(--ok);stroke-width:2.5px}.lk.is-wrong{fill:var(--bad);stroke:var(--bad);stroke-width:2.5px}
+.is-target{animation:pulse 1.1s ease-in-out infinite alternate}
+@keyframes pulse{to{opacity:.55}}
+.lead{stroke:var(--ink);stroke-width:1px;vector-effect:non-scaling-stroke;opacity:.6;display:none}
+.badge{display:none;pointer-events:none}
+.show-badges .badge,.show-badges .lead,.badge.on,.lead.on{display:block}
+.badge circle,.badge rect{stroke:var(--panel);stroke-width:1.5}
+.badge.r circle{fill:var(--river)}.badge.s rect{fill:var(--navy)}
+.badge text{fill:#fff;font:700 11px Lexend,system-ui,sans-serif;text-anchor:middle}
+.badge.s text{fill:var(--on-navy)}
+.lbl{display:none;pointer-events:none}
+.lbl text{font:600 11.5px Lexend,system-ui,sans-serif;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--halo);stroke-width:3.5px;stroke-linejoin:round}
+.show-labels .lbl.fit{display:block}
+.nlbl text{font:500 11px Lexend,system-ui,sans-serif;fill:var(--nb-ink);text-anchor:middle;letter-spacing:.08em;pointer-events:none}
+.nlbl.sea text{fill:var(--sea-ink);font-style:italic;letter-spacing:.02em}
+.city{display:none;pointer-events:none}
+.show-labels .city{display:block}
+.city circle{fill:var(--ink);stroke:var(--halo);stroke-width:2}
+.city text{font:600 11px Lexend,system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--halo);stroke-width:3.5px}
+.fx g{pointer-events:none}
+.fx text{font:700 13px Lexend,system-ui,sans-serif;fill:#fff;text-anchor:middle}
+.fx .ok rect{fill:var(--ok)}.fx .bad rect{fill:var(--bad)}.fx .hl rect{fill:var(--hl)}
+/* map controls */
+.zoom{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px}
+.zoom button,.regions button{border:1px solid var(--line);background:var(--panel);border-radius:10px;min-width:40px;height:40px;font-size:20px;font-weight:600;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.regions{position:absolute;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:6px;flex-wrap:wrap}
+.regions button{font-size:14px;padding:0 12px}
+.zoom button:hover,.regions button:hover{border-color:var(--ink)}
+.hint{position:absolute;left:12px;top:12px;font-size:13px;color:var(--sea-ink);max-width:200px;line-height:1.35;pointer-events:none}
+/* panel */
+.panel h2{font-size:28px;line-height:1.1;letter-spacing:-.02em;margin:0 0 6px}
+.panel h3{font-size:17px;margin:22px 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.panel h3 small,.panel .sub{font-weight:400;font-size:14px;color:var(--muted)}
+.panel h4{font-size:13px;font-weight:600;color:var(--muted);margin:12px 0 6px}
+.panel p{margin:0 0 12px}
+.lede{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid transparent;background:var(--chip);border-radius:999px;padding:5px 12px 5px 9px;font-size:14px;cursor:pointer;min-height:34px}
+.chip:hover{border-color:var(--ink)}
+.chip.sel{background:var(--hl);color:#1a1206}
+.chip .n{font-weight:700;font-size:12px;color:var(--muted)}
+.chip.sel .n{color:#1a1206}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--line);flex:none}
+.lv1{background:var(--bad)}.lv2{background:var(--mid)}.lv3{background:var(--ok)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin-top:16px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.info{background:var(--chip);border-radius:14px;padding:14px 16px;margin:4px 0 6px;min-height:96px}
+.info .kind{font-size:13px;color:var(--muted);font-weight:500}
+.info .name{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin:2px 0 6px}
+.info p{font-size:15px;margin:0 0 4px}
+.info .tip{margin-top:8px}
+.toggles{display:flex;gap:8px 18px;flex-wrap:wrap;margin:14px 0 2px;font-size:15px}
+.toggles label{display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:32px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--navy)}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:4px;background:var(--chip);border-radius:12px;padding:4px;margin:6px 0 14px}
+.seg button{border:0;background:transparent;border-radius:9px;padding:8px 6px;font-size:14px;font-weight:600;cursor:pointer;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.label{font-size:14px;font-weight:600;margin:4px 0 0}
+.btn{border:0;border-radius:12px;padding:12px 18px;font-weight:600;font-size:16px;cursor:pointer;min-height:48px;background:var(--navy);color:var(--on-navy)}
+.btn:hover{filter:brightness(1.15)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.wide{width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.row .btn{flex:1 1 auto}
+.qmeta{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);margin-bottom:6px}
+.qbar{height:6px;border-radius:3px;background:var(--chip);overflow:hidden;margin-bottom:16px}
+.qbar i{display:block;height:100%;background:var(--navy);transition:width .3s}
+.ask{font-size:17px;color:var(--muted);margin:0}
+.target{font-size:clamp(30px,4.2vw,40px);font-weight:700;letter-spacing:-.02em;line-height:1.08;margin:2px 0 4px}
+.kindtag{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--chip);color:var(--muted)}
+.fb{border-radius:12px;padding:12px 14px;margin-top:14px;font-size:15px}
+.fb b{font-weight:700}
+.fb.ok{background:color-mix(in srgb,var(--ok) 16%,transparent)}
+.fb.bad{background:color-mix(in srgb,var(--bad) 14%,transparent)}
+.fb.mid{background:color-mix(in srgb,var(--mid) 20%,transparent)}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.choices button{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px 10px;font-size:16px;font-weight:600;cursor:pointer;min-height:52px;text-align:center}
+.choices button:hover:not(:disabled){border-color:var(--ink)}
+.choices button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+.choices button.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+.choices button:disabled{cursor:default}
+.typeform{display:flex;gap:8px;margin-top:14px}
+.typeform input{flex:1;font-size:17px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);min-height:48px}
+.typeform input:focus{outline:2px solid var(--navy);outline-offset:1px}
+.res{display:grid;grid-template-columns:auto 1fr auto;gap:6px 12px;align-items:center;margin:14px 0}
+.res .cat{font-weight:600}
+.res .score{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.meter{position:relative;height:12px;background:var(--chip);border-radius:6px;overflow:visible}
+.meter i{display:block;height:100%;border-radius:6px}
+.meter .pass{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.verdict{grid-column:1/-1;font-size:14px;margin:-2px 0 6px}
+.verdict.ok{color:var(--ok)}.verdict.bad{color:var(--bad)}
+.big{font-size:44px;font-weight:700;letter-spacing:-.02em;line-height:1;margin:6px 0 2px}
+.facts{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.facts li{background:var(--chip);border-radius:12px;padding:10px 14px;font-size:15px}
+.limits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0 16px;text-align:center}
+.limits div{background:var(--chip);border-radius:12px;padding:10px 4px;font-size:13px;color:var(--muted)}
+.limits b{display:block;font-size:22px;color:var(--ink)}
+.attr{font-size:12px;color:var(--muted);margin-top:26px}
+.linkish{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:14px}
+@media (max-width:820px){
+  body{overflow:hidden}
+  .top{padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px;gap:6px 12px}
+  .top h1{font-size:19px}
+  .modes{margin-left:0;width:100%;order:3}
+  .modes button{padding:7px 11px;font-size:14px;min-height:38px}
+  .stage{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+  .panel{border-left:0;border-top:1px solid var(--line);max-height:46svh;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+  .panel h2{font-size:22px}
+  .target{font-size:28px}
+  .hint{display:none}
+  .regions{bottom:8px;left:8px;gap:4px}
+  .regions button{height:34px;font-size:13px;padding:0 9px}
+  .zoom{right:8px;top:8px}
+  .panel{max-height:44svh}
+}
+@media (prefers-reduced-motion:reduce){.is-target{animation:none}.ls{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>Sverigekartan</h1>
+    <div class="prog" title="Ett namn räknas som kunnat när du har haft rätt två gånger i rad">Kan <b id="known">0</b> av 48 <span class="bar"><i id="knownBar"></i></span></div>
+    <nav class="modes" role="tablist" aria-label="Läge">
+      <button role="tab" data-mode="plugga">Plugga</button>
+      <button role="tab" data-mode="hitta">Hitta</button>
+      <button role="tab" data-mode="namnge">Namnge</button>
+      <button role="tab" data-mode="provet">Provet</button>
+      <button role="tab" data-mode="fakta">Fakta</button>
+    </nav>
+  </header>
+  <main class="stage">
+    <div class="mapwrap">
+      <svg id="map" role="img" aria-label="Karta över Sverige med landskap, älvar och sjöar"></svg>
+      <p class="hint" id="hint">Dra för att flytta kartan. Nyp eller scrolla för att zooma.</p>
+      <div class="zoom">
+        <button id="zin" aria-label="Zooma in">+</button>
+        <button id="zout" aria-label="Zooma ut">−</button>
+      </div>
+      <div class="regions">
+        <button data-region="all">Hela</button>
+        <button data-region="N">Norrland</button>
+        <button data-region="S">Svealand</button>
+        <button data-region="G">Götaland</button>
+      </div>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </main>
+</div>
+<script src="mapdata.js"></script>
+<script>
+{
+document.documentElement.lang = 'sv';
+const D = window.MAPDATA;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const PART = {G: 'Götaland', S: 'Svealand', N: 'Norrland'};
+const T = {
+  L: {one: 'landskap', many: 'Landskap', def: 'landskapet', where: 'Var ligger', pass: 13},
+  R: {one: 'älv', many: 'Älvar', def: 'älven', where: 'Var rinner', pass: 8},
+  S: {one: 'sjö', many: 'Sjöar', def: 'sjön', where: 'Var ligger', pass: 6},
+};
+const TIPS = {
+  'Skåne': 'Sveriges sydligaste landskap. Malmö, Lund och Helsingborg ligger här.',
+  'Blekinge': 'Litet landskap vid Östersjön mellan Skåne och Småland. Karlskrona.',
+  'Halland': 'Smalt landskap längs västkusten, mellan Skåne och Göteborg. Halmstad.',
+  'Småland': 'Stort skogslandskap. Växjö, Jönköping och Kalmar.',
+  'Öland': 'Den långa smala ön öster om Småland. Ölandsbron går från Kalmar.',
+  'Gotland': 'Sveriges största ö, ute i Östersjön. Visby.',
+  'Västergötland': 'Ligger mellan Vänern och Vättern. Borås och Skövde.',
+  'Östergötland': 'Öster om Vättern. Linköping och Norrköping.',
+  'Bohuslän': 'Klippig kust norr om Göteborg, upp mot Norge. Uddevalla och Strömstad.',
+  'Dalsland': 'Litet landskap väster om Vänern. Åmål.',
+  'Värmland': 'Norr om Vänern. Karlstad. Klarälven rinner genom hela landskapet.',
+  'Närke': 'Litet landskap mellan Vänern och Hjälmaren. Örebro.',
+  'Västmanland': 'Norr om Mälaren. Västerås.',
+  'Södermanland': 'Söder om Mälaren. Eskilstuna och Nyköping.',
+  'Uppland': 'Norr om Mälaren, ut mot havet. Uppsala och norra Stockholm.',
+  'Dalarna': 'Siljan och Dalälven ligger här. Falun och Mora.',
+  'Gästrikland': 'Litet landskap vid kusten, Norrlands sydligaste. Gävle.',
+  'Hälsingland': 'Kustlandskap norr om Gästrikland. Hudiksvall och Bollnäs.',
+  'Härjedalen': 'Fjällandskap söder om Jämtland. Sveg och Funäsdalen.',
+  'Medelpad': 'Litet kustlandskap. Sundsvall. Ljungan och Indalsälven mynnar här.',
+  'Jämtland': 'Storsjön och Östersund ligger här. Fjällen vid Åre.',
+  'Ångermanland': 'Höga kusten. Örnsköldsvik och Härnösand.',
+  'Västerbotten': 'Kustlandskap. Umeå och Skellefteå.',
+  'Norrbotten': 'Kustlandskapet längst i nordost, mot Finland. Luleå, Piteå och Haparanda.',
+  'Lappland': 'Sveriges största landskap, med fjäll och stora skogar. Kiruna och Jokkmokk.',
+  'Torne älv': 'Börjar i Torneträsk. Längre ner är älven gräns mot Finland.',
+  'Kalix älv': 'En av de stora älvarna som inte har byggts ut med kraftverk.',
+  'Lule älv': 'Har många stora vattenkraftverk. Rinner genom Stora Lulevatten.',
+  'Pite älv': 'En av de älvar som inte har byggts ut med kraftverk.',
+  'Skellefte älv': 'Rinner genom Hornavan på vägen mot kusten.',
+  'Vindelälven': 'Rinner inte ut i havet själv. Den förenar sig med Ume älv.',
+  'Ume älv': 'Rinner genom Lycksele och når havet vid Umeå.',
+  'Ångermanälven': 'Når havet vid Höga kusten.',
+  'Indalsälven': 'Rinner genom Storsjön i Jämtland.',
+  'Ljungan': 'Rinner mellan Indalsälven och Ljusnan, genom Medelpad.',
+  'Ljusnan': 'Börjar i Härjedalens fjäll och rinner genom Hälsingland.',
+  'Dalälven': 'Österdalälven och Västerdalälven flyter ihop och blir Dalälven.',
+  'Klarälven': 'Kommer från Norge och rinner ut i Vänern vid Karlstad.',
+  'Göta älv': 'Rinner från Vänern ner till Göteborg.',
+  'Torneträsk': 'Stor fjällsjö långt upp i Lappland. Torne älv börjar här.',
+  'Stora Lulevatten': 'Uppdämd sjö i Lule älv.',
+  'Hornavan': 'Sveriges djupaste sjö. Arjeplog ligger vid sjön.',
+  'Storsjön': 'Östersund ligger vid sjön. Här ska Storsjöodjuret bo, enligt sägnen.',
+  'Siljan': 'Bildades när en meteorit slog ner för väldigt länge sedan. Mora ligger vid sjön.',
+  'Mälaren': 'Sveriges tredje största sjö. Stockholm ligger där Mälaren möter havet.',
+  'Hjälmaren': 'Sveriges fjärde största sjö. Örebro ligger nära västra änden.',
+  'Vänern': 'Sveriges största sjö.',
+  'Vättern': 'Sveriges näst största sjö, lång och smal. Jönköping ligger i södra änden.',
+};
+
+const items = [
+  ...D.landskap.map(o => ({...o, type: 'L'})),
+  ...D.rivers.map(o => ({...o, type: 'R'})),
+  ...D.lakes.map(o => ({...o, type: 'S'})),
+];
+items.forEach(it => { it.key = it.type + ':' + it.id; it.at = it.type === 'L' ? it.label : it.type === 'R' ? it.anchor : it.badge; });
+const byKey = Object.fromEntries(items.map(it => [it.key, it]));
+const ofType = t => items.filter(it => it.type === t);
+const pool = cat => cat === 'A' ? items : ofType(cat);
+
+/* ---------- progress, saved in this browser only ---------- */
+const STORE = 'sverigekartan-v1';
+let stats = {};
+try { stats = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { stats = {}; }
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(stats)); } catch (e) {} };
+const level = it => { const s = stats[it.key]; return !s ? 0 : s.s >= 2 ? 3 : s.s === 1 ? 2 : 1; };
+function record(it, ok) {
+  const s = stats[it.key] || (stats[it.key] = {r: 0, w: 0, s: 0});
+  if (ok) { s.r++; s.s++; } else { s.w++; s.s = 0; }
+  save(); updateProgress();
+}
+function updateProgress() {
+  const n = items.filter(it => level(it) === 3).length;
+  $('#known').textContent = n;
+  $('#knownBar').style.width = (n / items.length * 100) + '%';
+}
+
+/* ---------- build the map ---------- */
+const svg = $('#map');
+const pathsL = D.landskap.map(l => `<path class="ls c${l.color} p${l.part}" data-key="L:${esc(l.id)}" d="${l.d}"/>`).join('');
+const riversV = D.rivers.map(r => `<path class="rv" data-v="R:${esc(r.id)}" d="${r.d}"/>`).join('');
+const riversH = D.rivers.map(r => `<path class="rvhit" data-key="R:${esc(r.id)}" d="${r.d}"/>`).join('');
+const lakesV = D.lakes.map(s => `<path class="lk" data-key="S:${esc(s.id)}" d="${s.d}"/>`).join('');
+const leads = D.lakes.map(s => Math.hypot(s.badge[0] - s.anchor[0], s.badge[1] - s.anchor[1]) > 14 ? `<line class="lead" data-b="S:${esc(s.id)}" x1="${s.anchor[0]}" y1="${s.anchor[1]}" x2="${s.badge[0]}" y2="${s.badge[1]}"/>` : '').join('');
+const sc = (x, y, inner, cls, extra = '') => `<g class="sc ${cls}" data-x="${x}" data-y="${y}" ${extra}>${inner}</g>`;
+const badges = D.rivers.map(r => sc(r.anchor[0], r.anchor[1], `<circle r="9"/><text y="3.8">${r.num}</text>`, 'badge r', `data-b="R:${esc(r.id)}"`)).join('')
+  + D.lakes.map(s => sc(s.badge[0], s.badge[1], `<rect x="-9" y="-9" width="18" height="18" rx="4"/><text y="3.8">${s.num}</text>`, 'badge s', `data-b="S:${esc(s.id)}"`)).join('');
+const labels = D.landskap.map(l => sc(l.label[0], l.label[1], `<text y="4">${esc(l.name)}</text>`, 'lbl', `data-l="L:${esc(l.id)}"`)).join('');
+const nlabels = D.neighborLabels.map(n => sc(n.at[0], n.at[1], `<text>${esc(n.text)}</text>`, 'nlbl' + (n.sea ? ' sea' : ''))).join('');
+const city = D.cities.map(c => sc(c.at[0], c.at[1], `<circle r="3.5"/><text x="7" y="4">${esc(c.name)}</text>`, 'city')).join('');
+svg.innerHTML = `<rect class="sea" x="-3000" y="-3000" width="7000" height="8000"/>
+<g class="nb">${D.neighbors.map(n => `<path d="${n.d}"/>`).join('')}</g>
+<g>${nlabels}</g>
+<g class="land">${pathsL}</g>
+<path class="coast" d="${D.sweden}"/>
+<g class="parts">${D.landsdelar.map(p => `<path data-part="${p.id}" d="${p.d}"/>`).join('')}</g>
+<g>${riversV}</g><g>${lakesV}</g><g>${riversH}</g>
+<g>${labels}</g><g>${city}</g><g>${leads}</g><g>${badges}</g><g class="fx"></g>`;
+
+const scaled = [...svg.querySelectorAll('.sc')].map(el => ({el, x: +el.dataset.x, y: +el.dataset.y, b: el.classList.contains('badge')}));
+const elOf = it => it.type === 'R' ? svg.querySelector(`[data-v="${CSS.escape(it.key)}"]`) : svg.querySelector(`[data-key="${CSS.escape(it.key)}"]`);
+items.forEach(it => {
+  it.el = elOf(it); it.bb = it.el.getBBox();
+  if (it.type === 'R') { // points along the river, for finding the river nearest a tap
+    const len = it.el.getTotalLength(); it.pts = [];
+    for (let d = 0; d <= len; d += 2.5) { const q = it.el.getPointAtLength(d); it.pts.push([q.x, q.y]); }
+  }
+});
+const lblFit = D.landskap.map(l => ({el: svg.querySelector(`[data-l="${CSS.escape('L:' + l.id)}"]`), w: byKey['L:' + l.id].bb.width, len: l.name.length, out: l.outside}));
+const fx = $('.fx', svg);
+
+/* ---------- pan and zoom ---------- */
+const VW = D.view[2], VH = D.view[3];
+const PADB = 52; // room for the region buttons under the map
+let W = 1, H = 1, cx = VW / 2, cy = VH / 2, s = 1, sFit = 1, raf = 0, anim = 0, fitted = true;
+function measure() {
+  const r = svg.getBoundingClientRect();
+  const old = sFit;
+  W = Math.max(r.width, 1); H = Math.max(r.height, 1);
+  sFit = Math.max(VW / W, VH / Math.max(H - PADB, 100)) * 1.03;
+  if (fitted) { cancelAnimationFrame(anim); cx = VW / 2; cy = VH / 2 + PADB * sFit / 2; s = sFit; }
+  else s = s * sFit / old;
+}
+function apply() {
+  s = clamp(s, sFit / 16, sFit * 1.2);
+  cx = clamp(cx, 0, VW); cy = clamp(cy, 0, VH + PADB * s);
+  svg.setAttribute('viewBox', `${cx - W * s / 2} ${cy - H * s / 2} ${W * s} ${H * s}`);
+  const kb = clamp(2.4 / s, 0.62, 1); // smaller number badges when a small screen shows all of Sweden
+  for (const o of scaled) o.el.setAttribute('transform', `translate(${o.x} ${o.y}) scale(${o.b ? s * kb : s})`);
+  for (const f of fx.children) f.setAttribute('transform', `translate(${f.dataset.x} ${f.dataset.y}) scale(${s})`);
+  for (const l of lblFit) l.el.classList.toggle('fit', l.out || l.len * 7 <= l.w / s);
+}
+const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; apply(); }); };
+function zoomAt(f, px = W / 2, py = H / 2) {
+  fitted = false;
+  const ux = cx - W * s / 2 + px * s, uy = cy - H * s / 2 + py * s;
+  const ns = clamp(s / f, sFit / 16, sFit * 1.2);
+  cx = ux - px * ns + W * ns / 2; cy = uy - py * ns + H * ns / 2; s = ns; schedule();
+}
+function flyTo(tx, ty, ts) {
+  cancelAnimationFrame(anim); fitted = false;
+  ts = clamp(ts, sFit / 16, sFit * 1.2);
+  if (reduced) { cx = tx; cy = ty; s = ts; apply(); return; }
+  const x0 = cx, y0 = cy, s0 = s, t0 = performance.now();
+  const step = t => {
+    const k = Math.min(1, (t - t0) / 420), e = 1 - (1 - k) ** 3;
+    cx = x0 + (tx - x0) * e; cy = y0 + (ty - y0) * e; s = s0 * Math.pow(ts / s0, e); apply();
+    if (k < 1) anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+function fitBox(b, minSpan = 0) {
+  const w = Math.max(b.width, minSpan), h = Math.max(b.height, minSpan);
+  flyTo(b.x + b.width / 2, b.y + b.height / 2, Math.max(w * 1.25 / W, h * 1.25 / H));
+}
+const unionBox = list => {
+  const x0 = Math.min(...list.map(b => b.x)), y0 = Math.min(...list.map(b => b.y));
+  const x1 = Math.max(...list.map(b => b.x + b.width)), y1 = Math.max(...list.map(b => b.y + b.height));
+  return {x: x0, y: y0, width: x1 - x0, height: y1 - y0};
+};
+function showAll() { flyTo(VW / 2, VH / 2 + PADB * sFit / 2, sFit); fitted = true; }
+function inView(b, margin = 0) {
+  const x0 = cx - W * s / 2, y0 = cy - H * s / 2;
+  return b.x >= x0 + margin * s && b.y >= y0 + margin * s && b.x + b.width <= x0 + W * s - margin * s && b.y + b.height <= y0 + H * s - margin * s;
+}
+// Show the given items: keep the view if they are already visible and big enough.
+function reveal(list, minPx = 26) {
+  const b = unionBox(list.map(it => it.bb));
+  if (inView(b, 20) && Math.max(b.width, b.height) / s >= minPx) return;
+  fitBox(b, 230);
+}
+
+const ptrs = new Map();
+let drag = null, pinch = null;
+svg.addEventListener('pointerdown', e => {
+  if (e.button > 0) return;
+  cancelAnimationFrame(anim);
+  svg.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  if (ptrs.size === 1) drag = {x: e.clientX, y: e.clientY, cx, cy, moved: false};
+  else if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()];
+    pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), s}; if (drag) drag.moved = true;
+  }
+});
+svg.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  if (ptrs.size === 2 && pinch) {
+    const [a, b] = [...ptrs.values()], r = svg.getBoundingClientRect();
+    const f = Math.hypot(a.x - b.x, a.y - b.y) / pinch.d;
+    zoomAt(s / (pinch.s / f), (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+  } else if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) > 7) { drag.moved = true; svg.classList.add('dragging'); }
+    if (drag.moved && ptrs.size === 1) { fitted = false; cx = drag.cx - dx * s; cy = drag.cy - dy * s; schedule(); }
+  }
+});
+const endPtr = e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (ptrs.size < 2) pinch = null;
+  if (ptrs.size === 1) { const [p] = [...ptrs.values()]; drag = {x: p.x, y: p.y, cx, cy, moved: true}; return; }
+  if (ptrs.size === 0) {
+    svg.classList.remove('dragging');
+    if (drag && !drag.moved && e.type === 'pointerup') onTap(e.clientX, e.clientY);
+    drag = null;
+  }
+};
+svg.addEventListener('pointerup', endPtr);
+svg.addEventListener('pointercancel', endPtr);
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = svg.getBoundingClientRect();
+  zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0018)), e.clientX - r.left, e.clientY - r.top);
+}, {passive: false});
+$('#zin').onclick = () => zoomAt(1.6);
+$('#zout').onclick = () => zoomAt(1 / 1.6);
+document.querySelectorAll('[data-region]').forEach(b => b.onclick = () => {
+  const r = b.dataset.region;
+  if (r === 'all') return showAll();
+  fitBox(svg.querySelector(`[data-part="${r}"]`).getBBox());
+});
+const ro = new ResizeObserver(() => { measure(); apply(); });
+ro.observe(svg);
+
+// Which item was tapped? Rivers and lakes are thin or small, so a tap close to one counts.
+function hitAt(x, y, type) {
+  const els = document.elementsFromPoint(x, y);
+  const under = cls => { const el = els.find(e => e.classList && e.classList.contains(cls)); return el ? byKey[el.dataset.key] : null; };
+  const m = svg.getScreenCTM().inverse(), q = svg.createSVGPoint(); q.x = x; q.y = y;
+  const p = q.matrixTransform(m);
+  const nearest = (list, dist, tolPx) => {
+    let best = null, bd = Infinity;
+    for (const it of list) { const d = dist(it); if (d < bd) { bd = d; best = it; } }
+    return bd <= tolPx * s ? best : null;
+  };
+  const river = () => nearest(ofType('R'), it => Math.sqrt(Math.min(...it.pts.map(([a, b]) => (a - p.x) ** 2 + (b - p.y) ** 2))), 14);
+  const lake = () => under('lk') || nearest(ofType('S'), it => Math.hypot(it.anchor[0] - p.x, it.anchor[1] - p.y), 16);
+  if (type === 'R') return river();
+  if (type === 'S') return lake();
+  if (type === 'L') return under('ls');
+  return under('lk') || river() || lake() || under('ls');
+}
+
+/* ---------- map state helpers ---------- */
+function mapFlags(f) {
+  svg.classList.toggle('show-labels', !!f.labels);
+  svg.classList.toggle('show-badges', !!f.badges);
+  svg.classList.toggle('show-parts', !!f.parts);
+}
+function clearMarks() {
+  svg.querySelectorAll('.is-sel,.is-target,.is-right,.is-wrong').forEach(el => el.classList.remove('is-sel', 'is-target', 'is-right', 'is-wrong'));
+  svg.querySelectorAll('.badge.on,.lead.on').forEach(el => el.classList.remove('on'));
+  fx.innerHTML = '';
+}
+function mark(it, cls, label, tone) {
+  it.el.classList.add(cls);
+  if (label) {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', tone);
+    const dy = it.type === 'L' ? 0 : -22;
+    g.dataset.x = it.at[0]; g.dataset.y = it.at[1];
+    g.innerHTML = `<rect y="${dy - 12}" height="24" rx="7"/><text y="${dy + 4.5}">${esc(label)}</text>`;
+    fx.appendChild(g);
+    const w = g.querySelector('text').getComputedTextLength() + 18;
+    const rect = g.querySelector('rect'); rect.setAttribute('x', -w / 2); rect.setAttribute('width', w);
+    g.setAttribute('transform', `translate(${it.at[0]} ${it.at[1]}) scale(${s})`);
+  }
+}
+function showBadge(it) { svg.querySelectorAll(`[data-b="${CSS.escape(it.key)}"]`).forEach(el => el.classList.add('on')); }
+
+/* ---------- modes ---------- */
+const panel = $('#panel');
+let mode = 'plugga';
+const ui = {cat: 'L', weak: false, input: 'peka', testCat: 'A', namnInput: 'val', labels: true, parts: false, sel: null};
+let quiz = null;
+let nextTimer = 0;
+
+function setMode(m, keepView) {
+  mode = m; quiz = null; clearTimeout(nextTimer); clearMarks();
+  document.querySelectorAll('.modes button').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
+  if (location.hash.slice(1) !== m) { try { history.replaceState(null, '', '#' + m); } catch (e) {} }
+  if (!keepView) showAll();
+  render();
+}
+document.querySelectorAll('.modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+function render() {
+  if (mode === 'plugga') return renderStudy();
+  if (mode === 'fakta') return renderFacts();
+  if (quiz) return quiz.done ? renderResult() : renderQuestion();
+  return renderSetup();
+}
+
+const seg = (name, val, opts) => `<div class="seg" role="group">${opts.map(([v, t]) => `<button data-set="${name}" data-val="${v}" aria-pressed="${v === val}">${t}</button>`).join('')}</div>`;
+const chip = it => `<button class="chip${ui.sel === it.key ? ' sel' : ''}" data-pick="${esc(it.key)}"><span class="dot lv${level(it)}"></span>${it.num ? `<span class="n">${it.num}</span>` : ''}${esc(it.name)}</button>`;
+
+/* Plugga */
+function renderStudy() {
+  mapFlags({labels: ui.labels, badges: true, parts: ui.parts});
+  const it = ui.sel && byKey[ui.sel];
+  let info = `<div class="info"><div class="kind">Börja här</div><div class="name">Tryck på kartan</div><p>Tryck på ett landskap, en älv eller en sjö så får du se vad den heter. Du kan också välja ett namn i listan.</p></div>`;
+  if (it) {
+    let lines = '';
+    if (it.type === 'L') {
+      const rv = D.rivers.filter(r => r.through.includes(it.id)).map(r => r.name);
+      const lk = D.lakes.filter(l => l.in.includes(it.id)).map(l => l.name);
+      lines = `<p><b>Landsdel:</b> ${PART[it.part]}</p><p><b>Gränsar till:</b> ${esc(it.neighbors.join(', ') || 'inget annat landskap, det är en ö')}</p>`
+        + (rv.length ? `<p><b>Älvar:</b> ${esc(rv.join(', '))}</p>` : '') + (lk.length ? `<p><b>Sjöar:</b> ${esc(lk.join(', '))}</p>` : '');
+    } else if (it.type === 'R') {
+      lines = `<p><b>Rinner genom:</b> ${esc(it.through.join(', '))}</p><p><b>Mynnar i:</b> ${esc(it.mouth)}</p>`;
+    } else {
+      lines = `<p><b>Ligger i:</b> ${esc(it.in.join(', '))}</p>`;
+    }
+    info = `<div class="info"><div class="kind">${it.num ? (it.type === 'R' ? 'Älv' : 'Sjö') + ' nummer ' + it.num : 'Landskap i ' + PART[it.part]}</div><div class="name">${esc(it.name)}</div>${lines}<p class="tip">${esc(TIPS[it.id] || '')}</p></div>`;
+  }
+  const L = ofType('L');
+  panel.innerHTML = `${info}
+  <div class="toggles"><label><input type="checkbox" id="optLabels" ${ui.labels ? 'checked' : ''}> Visa namn</label><label><input type="checkbox" id="optParts" ${ui.parts ? 'checked' : ''}> Färga landsdelar</label></div>
+  <h3>Landskap <small>25 st, minst 13 för godkänt</small></h3>
+  ${['G', 'S', 'N'].map(p => `<h4>${PART[p]}</h4><div class="chips">${L.filter(l => l.part === p).map(chip).join('')}</div>`).join('')}
+  <h3>Älvar <small>14 st, minst 8</small></h3><div class="chips">${ofType('R').map(chip).join('')}</div>
+  <h3>Sjöar <small>9 st, minst 6</small></h3><div class="chips">${ofType('S').map(chip).join('')}</div>
+  <div class="legend"><span><i class="dot"></i>Inte övat</span><span><i class="dot lv1"></i>Fel senast</span><span><i class="dot lv2"></i>Rätt en gång</span><span><i class="dot lv3"></i>Kan (rätt två gånger i rad)</span></div>
+  <p class="attr">${esc(D.attribution)}. Dina resultat sparas bara i den här webbläsaren. <button class="linkish" data-act="reset">${ui.confirmReset ? 'Säker? Tryck igen för att nollställa' : 'Nollställ resultat'}</button></p>`;
+  $('#optLabels').onchange = e => { ui.labels = e.target.checked; renderStudy(); };
+  $('#optParts').onchange = e => { ui.parts = e.target.checked; renderStudy(); };
+  clearMarks();
+  if (it) { mark(it, 'is-sel'); showBadge(it); }
+}
+function selectItem(key, fly) {
+  ui.sel = ui.sel === key && !fly ? null : key;
+  renderStudy();
+  if (ui.sel && fly) reveal([byKey[ui.sel]], 60);
+}
+
+/* Hitta / Namnge / Provet: setup */
+function renderSetup() {
+  mapFlags({});
+  clearMarks();
+  const weakN = it => pool(it).filter(x => level(x) < 3).length;
+  if (mode === 'provet') {
+    panel.innerHTML = `<h2>Provet</h2><p class="lede">Som på riktigt: alla namn i blandad ordning, och du får se hur det gick först när du är klar.</p>
+    <div class="limits"><div><b>25</b>landskap<br>minst 13</div><div><b>14</b>älvar<br>minst 8</div><div><b>9</b>sjöar<br>minst 6</div></div>
+    <p class="label">Hur vill du svara?</p>${seg('input', ui.input, [['peka', 'Peka på kartan'], ['skriv', 'Skriv namnet']])}
+    <p class="label">Vad ska ingå?</p>${seg('testCat', ui.testCat, [['A', 'Allt (48)'], ['L', 'Landskap'], ['R', 'Älvar'], ['S', 'Sjöar']])}
+    <button class="btn wide" data-act="start">Starta provet</button>`;
+    return;
+  }
+  const find = mode === 'hitta';
+  panel.innerHTML = `<h2>${find ? 'Hitta på kartan' : 'Vad heter den?'}</h2>
+  <p class="lede">${find ? 'Du får ett namn. Tryck där det ligger på kartan. Det du missar kommer tillbaka senare i rundan.' : 'Något lyser orange på kartan. Vad heter det?'}</p>
+  <p class="label">Vad vill du öva på?</p>${seg('cat', ui.cat, [['L', 'Landskap'], ['R', 'Älvar'], ['S', 'Sjöar'], ['A', 'Allt']])}
+  ${find ? '' : `<p class="label">Hur vill du svara?</p>${seg('namnInput', ui.namnInput, [['val', 'Välj bland fyra'], ['skriv', 'Skriv själv']])}`}
+  <div class="toggles"><label><input type="checkbox" id="optWeak" ${ui.weak ? 'checked' : ''}> Bara de jag inte kan än (${weakN(ui.cat)} st)</label></div>
+  <div class="row"><button class="btn wide" data-act="start">Starta</button></div>`;
+  $('#optWeak').onchange = e => { ui.weak = e.target.checked; };
+}
+
+function startQuiz(list) {
+  const test = mode === 'provet';
+  let qs = list || pool(test ? ui.testCat : ui.cat);
+  if (!list && !test && ui.weak) { const w = qs.filter(it => level(it) < 3); if (w.length) qs = w; }
+  quiz = {test, kind: mode === 'hitta' || (test && ui.input === 'peka') ? 'find' : 'name',
+    type: mode === 'namnge' ? ui.namnInput : (test ? 'skriv' : 'val'),
+    queue: shuffle(qs), total: qs.length, pos: 0, first: {}, again: new Set(), state: 'ask', log: []};
+  clearMarks(); showAll(); renderQuestion();
+}
+const cur = () => quiz.queue[quiz.pos];
+
+function renderQuestion() {
+  const it = cur(), q = quiz;
+  mapFlags({});
+  const firstDone = Object.keys(q.first).length;
+  const right = Object.values(q.first).filter(Boolean).length;
+  const head = `<div class="qmeta"><span>${q.test ? 'Provet' : mode === 'hitta' ? 'Hitta' : 'Namnge'} · ${Math.min(firstDone + 1, q.total)} av ${q.total}</span><span>${q.test ? '' : `${right} rätt`}</span></div><div class="qbar"><i style="width:${firstDone / q.total * 100}%"></i></div>`;
+  let body = '';
+  if (q.kind === 'find') {
+    body = `<p class="ask">${T[it.type].where}</p><div class="target">${esc(it.name)}?</div><span class="kindtag">${T[it.type].one}</span>`;
+  } else {
+    body = `<p class="ask">Vad heter ${T[it.type].def} som lyser orange?</p>`;
+    if (q.type === 'val') {
+      q.opts = q.opts || options(it);
+      body += `<div class="choices">${q.opts.map((o, i) => `<button data-ans="${esc(o.key)}">${esc(o.name)}</button>`).join('')}</div>`;
+    } else {
+      body += `<form class="typeform" id="tf"><input id="ans" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="Skriv namnet" aria-label="Ditt svar"><button class="btn">Svara</button></form>`;
+    }
+  }
+  panel.innerHTML = `${head}${body}<div id="fb"></div><div class="row" id="qbtns"><button class="btn ghost" data-act="quit">Avsluta</button></div>`;
+  clearMarks();
+  if (q.kind === 'name') {
+    mark(it, 'is-target'); reveal([it]);
+    const f = $('#tf');
+    if (f) { f.onsubmit = ev => { ev.preventDefault(); answerTyped($('#ans').value); }; if (matchMedia('(hover:hover)').matches) $('#ans').focus(); }
+  }
+}
+
+function options(it) {
+  const same = ofType(it.type).filter(o => o !== it);
+  const near = same.map(o => [Math.hypot(o.at[0] - it.at[0], o.at[1] - it.at[1]), o]).sort((a, b) => a[0] - b[0]).slice(0, 5).map(x => x[1]);
+  const pick = shuffle(near).slice(0, 2);
+  pick.push(shuffle(same.filter(o => !pick.includes(o)))[0]);
+  return shuffle([it, ...pick]);
+}
+
+const norm = s => s.toLowerCase().normalize('NFC').replace(/[\s\-.]/g, '').replace(/älven$/, 'älv');
+function dist(a, b) {
+  const m = a.length, n = b.length, d = Array.from({length: m + 1}, (_, i) => [i, ...Array(n).fill(0)]);
+  for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[m][n];
+}
+
+function onTap(x, y) {
+  if (mode === 'plugga') { const it = hitAt(x, y); if (it) selectItem(it.key, false); else if (ui.sel) { ui.sel = null; renderStudy(); } return; }
+  if (mode === 'fakta') return;
+  if (!quiz || quiz.done) return;
+  if (quiz.state === 'shown') return next();
+  if (quiz.kind !== 'find') return;
+  const it = cur(), got = hitAt(x, y, it.type);
+  if (!got) {
+    $('#fb').innerHTML = `<div class="fb mid">Tryck ${it.type === 'L' ? 'inne i ett landskap' : it.type === 'R' ? 'på eller nära en älv' : 'på en sjö'}.</div>`;
+    return;
+  }
+  settle(got === it, got.name, got);
+}
+function answerTyped(v) {
+  if (quiz.state !== 'ask' || !v.trim()) return;
+  const it = cur(), a = norm(v), b = norm(it.name);
+  const ok = a === b, close = !ok && b.length > 4 && dist(a, b) <= 2;
+  settle(ok || close, v.trim(), null, close);
+}
+
+function settle(ok, given, gotItem, spelling) {
+  const q = quiz, it = cur();
+  q.state = 'shown';
+  if (!(it.key in q.first)) { q.first[it.key] = ok; record(it, ok); q.log.push({key: it.key, ok, given}); }
+  if (q.test) {
+    if (gotItem) mark(gotItem, 'is-target');
+    nextTimer = setTimeout(next, gotItem ? 380 : 120);
+    return;
+  }
+  if (!ok && !q.again.has(it.key)) { q.again.add(it.key); q.queue.push(it); }
+  const fb = $('#fb');
+  if (q.kind === 'find') {
+    if (ok) { mark(it, 'is-right', it.name, 'ok'); fb.innerHTML = `<div class="fb ok"><b>Rätt!</b> Där ligger ${esc(it.name)}.</div>`; }
+    else {
+      mark(gotItem, 'is-wrong', gotItem.name, 'bad'); mark(it, 'is-right', it.name, 'ok');
+      reveal([it, gotItem], 10);
+      fb.innerHTML = `<div class="fb bad">Det där var <b>${esc(gotItem.name)}</b>. ${esc(it.name)} är den gröna. Den kommer tillbaka senare.</div>`;
+    }
+  } else {
+    it.el.classList.remove('is-target');
+    mark(it, ok ? 'is-right' : 'is-wrong', it.name, ok ? 'ok' : 'bad');
+    if (it.type !== 'L') showBadge(it);
+    panel.querySelectorAll('[data-ans]').forEach(b => { b.disabled = true; if (b.dataset.ans === it.key) b.classList.add('ok'); else if (b.textContent === given) b.classList.add('bad'); });
+    const inp = $('#ans'); if (inp) inp.disabled = true;
+    fb.innerHTML = ok
+      ? (spelling ? `<div class="fb mid"><b>Nästan rätt!</b> Det stavas <b>${esc(it.name)}</b>.</div>` : `<div class="fb ok"><b>Rätt!</b> Det är ${esc(it.name)}.</div>`)
+      : `<div class="fb bad">Det här är <b>${esc(it.name)}</b>. Den kommer tillbaka senare.</div>`;
+  }
+  $('#qbtns').insertAdjacentHTML('afterbegin', `<button class="btn" data-act="next" id="nextBtn">Nästa</button>`);
+  if (ok && !spelling && q.kind === 'find') nextTimer = setTimeout(next, 1100);
+  else if (matchMedia('(hover:hover)').matches) $('#nextBtn').focus();
+}
+function next() {
+  clearTimeout(nextTimer);
+  if (!quiz) return;
+  quiz.pos++; quiz.opts = null; quiz.state = 'ask';
+  if (quiz.pos >= quiz.queue.length) { quiz.done = true; clearMarks(); return renderResult(); }
+  renderQuestion();
+}
+
+function renderResult() {
+  const q = quiz, cats = ['L', 'R', 'S'].filter(t => q.log.some(l => byKey[l.key].type === t));
+  const wrong = q.log.filter(l => !l.ok).map(l => byKey[l.key]);
+  const right = q.log.filter(l => l.ok).length;
+  mapFlags({});
+  let rows = '';
+  if (q.test) {
+    rows = `<div class="res">${cats.map(t => {
+      const tot = q.log.filter(l => byKey[l.key].type === t), ok = tot.filter(l => l.ok).length;
+      const full = tot.length === ofType(t).length, need = T[t].pass, pass = ok >= need;
+      return `<span class="cat">${T[t].many}</span><div class="meter"><i style="width:${ok / tot.length * 100}%;background:var(${pass || !full ? '--ok' : '--bad'})"></i>${full ? `<span class="pass" style="left:${need / tot.length * 100}%"></span>` : ''}</div><span class="score">${ok} / ${tot.length}</span>
+      ${full ? `<div class="verdict ${pass ? 'ok' : 'bad'}">${pass ? `Godkänt! Gränsen är ${need}.` : `${need - ok} till behövs för godkänt (gränsen är ${need}).`}</div>` : ''}`;
+    }).join('')}</div>`;
+  }
+  panel.innerHTML = `<h2>${q.test ? 'Så gick provet' : 'Rundan är klar'}</h2>
+  <div class="big">${right} av ${q.log.length}</div><p class="lede">${q.test ? 'rätt' : 'rätt på första försöket'}</p>${rows}
+  ${wrong.length ? `<h3>${q.test ? 'Fel' : 'Missade'} <small>tryck för att se på kartan</small></h3><div class="chips">${wrong.map(it => `<button class="chip" data-show="${esc(it.key)}"><span class="dot lv1"></span>${esc(it.name)}</button>`).join('')}</div>` : `<p>Allt rätt. Snyggt!</p>`}
+  <div class="row">${wrong.length ? `<button class="btn" data-act="practice">Öva på ${q.test ? 'felen' : 'de missade'}</button>` : ''}<button class="btn ghost" data-act="again">${q.test ? 'Gör om provet' : 'Ny runda'}</button></div>`;
+  quiz.wrong = wrong;
+}
+
+/* Fakta */
+const FACTS = [
+  'Sverige har tre landsdelar: Götaland i söder, Svealand i mitten och Norrland i norr.',
+  'Nästan hälften av alla i Sverige bor i Götaland.',
+  'Stockholm är huvudstad och ligger i Svealand.',
+  'Norrland är störst men har få invånare.',
+  'Sverige har 290 kommuner. De sköter till exempel skola, äldrevård, vatten och bibliotek.',
+];
+const FQ = [
+  {q: 'Vilka är Sveriges tre landsdelar?', a: 'Götaland, Svealand och Norrland', o: ['Skåneland, Svealand och Lappland', 'Götaland, Mälardalen och Norrland', 'Sydsverige, Mellansverige och Fjällen']},
+  {q: 'Vilken landsdel ligger längst i söder?', a: 'Götaland', o: ['Svealand', 'Norrland']},
+  {q: 'Var bor nästan hälften av alla i Sverige?', a: 'I Götaland', o: ['I Svealand', 'I Norrland']},
+  {q: 'Vilken är huvudstad, och i vilken landsdel ligger den?', a: 'Stockholm, i Svealand', o: ['Stockholm, i Götaland', 'Göteborg, i Götaland', 'Uppsala, i Svealand']},
+  {q: 'Vilken landsdel är störst men har få invånare?', a: 'Norrland', o: ['Götaland', 'Svealand']},
+  {q: 'Hur många kommuner har Sverige?', a: '290', o: ['21', '25', '1 000']},
+  {q: 'Vad sköter kommunerna?', a: 'Skola, äldrevård, vatten och bibliotek', o: ['Försvaret och polisen', 'Riksdagen och regeringen', 'Vädret och tågen']},
+];
+let fq = null;
+function renderFacts() {
+  mapFlags({parts: true, labels: !fq});
+  clearMarks();
+  if (!fq) {
+    panel.innerHTML = `<h2>Bra att kunna</h2><p class="lede">Det här står också i häftet. Läraren sa inte att det kommer på provet, men det är bra att kunna.</p>
+    <ul class="facts">${FACTS.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
+    <div class="row"><button class="btn wide" data-act="factquiz">Testa dig själv</button></div>
+    <p class="attr">Kartan visar landsdelarna: Götaland är rött, Svealand gult och Norrland grönt.</p>`;
+    return;
+  }
+  const q = fq.list[fq.pos];
+  if (!q) {
+    panel.innerHTML = `<h2>Klart!</h2><div class="big">${fq.right} av ${fq.list.length}</div><p class="lede">rätt</p><div class="row"><button class="btn" data-act="factquiz">En gång till</button><button class="btn ghost" data-act="facts">Tillbaka till faktan</button></div>`;
+    return;
+  }
+  if (q.land) { const it = byKey[q.land]; mark(it, 'is-target'); reveal([it], 40); svg.classList.remove('show-parts'); }
+  panel.innerHTML = `<div class="qmeta"><span>Fakta · ${fq.pos + 1} av ${fq.list.length}</span><span>${fq.right} rätt</span></div><div class="qbar"><i style="width:${fq.pos / fq.list.length * 100}%"></i></div>
+  <p class="target" style="font-size:24px">${esc(q.q)}</p><div class="choices">${q.opts.map(o => `<button data-fact="${esc(o)}">${esc(o)}</button>`).join('')}</div><div id="fb"></div><div class="row" id="qbtns"><button class="btn ghost" data-act="facts">Avsluta</button></div>`;
+}
+function startFactQuiz() {
+  const landQ = shuffle(ofType('L')).slice(0, 6).map(it => ({q: `I vilken landsdel ligger ${it.name}?`, a: PART[it.part], o: Object.values(PART).filter(p => p !== PART[it.part]), land: it.key}));
+  fq = {pos: 0, right: 0, list: [...FQ, ...landQ].map(q => ({...q, opts: shuffle([q.a, ...q.o])}))};
+  renderFacts();
+}
+function answerFact(btn) {
+  const q = fq.list[fq.pos]; if (q.done) return;
+  q.done = true;
+  const ok = btn.dataset.fact === q.a; if (ok) fq.right++;
+  panel.querySelectorAll('[data-fact]').forEach(b => { b.disabled = true; if (b.dataset.fact === q.a) b.classList.add('ok'); else if (b === btn) b.classList.add('bad'); });
+  $('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}">${ok ? '<b>Rätt!</b>' : `Rätt svar: <b>${esc(q.a)}</b>.`}</div>`;
+  if (q.land) svg.classList.add('show-parts');
+  $('#qbtns').insertAdjacentHTML('afterbegin', `<button class="btn" data-act="factnext" id="nextBtn">Nästa</button>`);
+}
+
+/* ---------- panel clicks ---------- */
+panel.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.set) { ui[b.dataset.set] = b.dataset.val; return render(); }
+  if (b.dataset.pick) return selectItem(b.dataset.pick, true);
+  if (b.dataset.ans && quiz && quiz.state === 'ask') { const it = byKey[b.dataset.ans]; return settle(it === cur(), it.name); }
+  if (b.dataset.show) { clearMarks(); const it = byKey[b.dataset.show]; mark(it, 'is-target', it.name, 'hl'); if (it.type !== 'L') showBadge(it); return reveal([it], 40); }
+  if (b.dataset.fact) return answerFact(b);
+  const act = b.dataset.act;
+  if (act === 'start') startQuiz();
+  else if (act === 'next') next();
+  else if (act === 'quit') { quiz = null; clearMarks(); showAll(); render(); }
+  else if (act === 'again') { quiz = null; render(); }
+  else if (act === 'practice') { const w = quiz.wrong; mode = 'hitta'; ui.cat = 'A'; setMode('hitta', true); startQuiz(w); }
+  else if (act === 'reset') { if (ui.confirmReset) { stats = {}; save(); updateProgress(); ui.confirmReset = false; } else ui.confirmReset = true; renderStudy(); }
+  else if (act === 'factquiz') startFactQuiz();
+  else if (act === 'factnext') { fq.pos++; renderFacts(); }
+  else if (act === 'facts') { fq = null; showAll(); renderFacts(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && $('#nextBtn') && document.activeElement !== $('#nextBtn')) { e.preventDefault(); $('#nextBtn').click(); return; }
+  if (/^[1-4]$/.test(e.key) && document.activeElement.tagName !== 'INPUT') {
+    const bs = panel.querySelectorAll('.choices button:not(:disabled)'); if (bs[+e.key - 1]) bs[+e.key - 1].click();
+  }
+});
+
+/* ---------- start ---------- */
+const route = () => { const h = location.hash.slice(1); if (['plugga', 'hitta', 'namnge', 'provet', 'fakta'].includes(h) && h !== mode) setMode(h); };
+window.addEventListener('hashchange', route);
+measure(); apply(); updateProgress();
+setMode(['plugga', 'hitta', 'namnge', 'provet', 'fakta'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'plugga');
+if (mode === 'plugga' && !ui.sel) selectItem('L:Jämtland', false);
+}
+</script>
+</body>
+</html>
