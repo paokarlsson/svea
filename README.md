@@ -13,8 +13,17 @@ placeras rätt på kartan.
 
 ## Öppna
 
-Öppna `index.html` i en webbläsare (dubbelklicka, fungerar utan server).
-`mapdata.js` måste ligga i samma mapp.
+Kartan ligger på <https://paokarlsson.github.io/svea/> och övningsbladet på
+<https://paokarlsson.github.io/svea/ovningsblad.pdf>.
+
+Det går också att öppna `index.html` direkt i en webbläsare (dubbelklicka,
+fungerar utan server). `mapdata.js` måste ligga i samma mapp.
+
+## Publicering
+
+Workflowen `.github/workflows/pages.yml` publicerar `index.html`, `mapdata.js`
+och `ovningsblad.pdf` till GitHub Pages vid push till `main`. Det kräver att
+**Settings → Pages → Source** står på **GitHub Actions**.
 
 ## Lägen
 
