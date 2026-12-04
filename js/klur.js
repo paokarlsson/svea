@@ -36,12 +36,16 @@ const stars = (n, size) => `<span class="klur-stars" role="img" aria-label="${n}
 const PIECE =
   '<svg class="icon" width="76" height="76" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4a2.3 2.3 0 1 1 4 0h4v4a2.3 2.3 0 1 1 0 4v4H4z" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 
+// tid: om klockan går. Den är avstängd tills man väljer Med tid. Förr var den
+// påslagen från början och sparades som timer, även om man aldrig valt. Det
+// fältet läses därför inte, så att alla börjar utan tid.
 function loadSave() {
   try {
     const saved = localStorage.getItem(STORE) ?? localStorage.getItem(OLD_STORE);
-    return { timer: true, stars: {}, ...JSON.parse(saved) };
+    const { timer, ...rest } = JSON.parse(saved) ?? {};
+    return { tid: false, stars: {}, ...rest };
   } catch {
-    return { timer: true, stars: {} };
+    return { tid: false, stars: {} };
   }
 }
 
@@ -164,8 +168,8 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
         </button>
         <h2 class="section-title klur-h">Välj klurighet <span>8 frågor · ${total} av ${(TYPE_IDS.length + 1) * 3} stjärnor</span></h2>
         <div class="klur-toggle" role="group" aria-label="Tid">
-          <button type="button" class="count ${save.timer ? 'on' : ''}" data-act="timer" data-v="1">Med tid</button>
-          <button type="button" class="count ${save.timer ? '' : 'on'}" data-act="timer" data-v="0">Utan tid</button>
+          <button type="button" class="count ${save.tid ? 'on' : ''}" data-act="timer" data-v="1">Med tid</button>
+          <button type="button" class="count ${save.tid ? '' : 'on'}" data-act="timer" data-v="0">Utan tid</button>
         </div>
         <div class="klur-grid">
           ${tile('kaos', 'Blandat kaos', 'Allt på en gång', 'var(--paper)', '?!#')}
@@ -207,11 +211,11 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
               <li>En kluring per landskap.</li>
               <li>Svårare för varje stopp.</li>
               <li>${LIVES} liv. Fel svar kostar ett.</li>
-              <li>${save.timer ? 'Klockan tickar. Hinner du inte, så smäller det.' : 'Ingen klocka. Tänk i lugn och ro.'}</li>
+              <li>${save.tid ? 'Klockan tickar. Hinner du inte, så smäller det.' : 'Ingen klocka. Tänk i lugn och ro.'}</li>
             </ul>
             <div class="klur-toggle" role="group" aria-label="Tid">
-              <button type="button" class="count ${save.timer ? 'on' : ''}" data-act="timer" data-v="1">Med tid</button>
-              <button type="button" class="count ${save.timer ? '' : 'on'}" data-act="timer" data-v="0">Utan tid</button>
+              <button type="button" class="count ${save.tid ? 'on' : ''}" data-act="timer" data-v="1">Med tid</button>
+              <button type="button" class="count ${save.tid ? '' : 'on'}" data-act="timer" data-v="0">Utan tid</button>
             </div>
             <button type="button" class="btn ghost" data-act="reroute">Slumpa ny väg</button>
           </div>
@@ -425,7 +429,7 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
     keepAwake();
     const base = { idx: 0, score: 0, bag: [], last: null, guard: 0 };
     if (mode === 'resa') {
-      run = { ...base, mode, route: run.route, lives: LIVES, cleared: 0, timed: save.timer };
+      run = { ...base, mode, route: run.route, lives: LIVES, cleared: 0, timed: save.tid };
     } else {
       const title = type === 'kaos' ? 'Blandat kaos' : typeMeta(type).title;
       run = { ...base, mode, type, title, levels: ROUND, timed: false };
@@ -624,7 +628,7 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
       render();
     },
     timer(t) {
-      save.timer = t.dataset.v === '1';
+      save.tid = t.dataset.v === '1';
       persist();
       render();
     },
