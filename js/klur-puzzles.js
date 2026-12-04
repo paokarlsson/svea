@@ -75,7 +75,7 @@ export function buildWorld(geo) {
   // Tre utsnitt där älvar och sjöar blir stora nog att se och trycka på.
   w.regions = WATER_REGIONS.map((ids) => ({ ids, crop: cropFor(geo, ids) }));
   for (const r of w.regions) for (const id of r.ids) info.get(id).region = r;
-  // Städerna: landsdelen, och hur långt det är till varje sjö.
+  // Orterna: landsdelen, och hur långt det är till varje sjö.
   w.cities = CITIES.map((c) => ({
     ...c,
     part: info.get(c.in[0]).part,
@@ -1200,19 +1200,19 @@ function landsdelar(w, rng, level) {
   throw new Error('landsdelar: hittade ingen uppgift');
 }
 
-// ---------- Städer ----------
+// ---------- Orter ----------
 
-// En stad räknas inte som fel svar på en fråga om en sjö förrän den ligger så
+// En ort räknas inte som fel svar på en fråga om en sjö förrän den ligger så
 // här långt därifrån. Uppsala och Eskilstuna ligger nära Mälaren utan att ligga vid den.
 const LAKE_FAR_KM = 25;
 
-function stader(w, rng, level) {
+function orter(w, rng, level) {
   const I = (id) => w.info.get(id);
   const N = PART_NAMES;
   const some = (list, n = 3) => shuffle(rng, list).slice(0, n);
-  // Lätta nivåer frågar om stora städer, den svåraste bara om de mindre.
+  // Lätta nivåer frågar om stora orter, den svåraste bara om de mindre.
   const known = w.cities.filter((c) => (level === 5 ? c.l >= 2 : c.l <= [0, 1, 2, 2, 3][level]));
-  // Städer i ett enda landskap. Stockholm och Göteborg ligger i två.
+  // Orter i ett enda landskap. Stockholm och Göteborg ligger i två.
   const single = (list) => list.filter((c) => c.in.length === 1);
   const inLand = (land) => `${I(land).island ? 'på' : 'i'} ${land}`;
   const where = (c) => (c.in.length > 1 ? `i ${listing(c.in)}` : inLand(c.in[0]));
@@ -1268,11 +1268,11 @@ function stader(w, rng, level) {
   const lakeCity = () => {
     const c = pick(rng, known.filter((x) => x.lake));
     const dry = shuffle(rng, known.filter(far(c.lake)));
-    // Helst städer vid andra sjöar när det ska vara svårt.
+    // Helst orter vid andra sjöar när det ska vara svårt.
     const wrong = level >= 3 ? [...dry.filter((x) => x.lake), ...dry.filter((x) => !x.lake)] : dry;
     if (wrong.length < 3) return null;
     return {
-      ask: `Vilken stad ligger vid ${c.lake}?`,
+      ask: `Vilken ort ligger vid ${c.lake}?`,
       show: null,
       answer: choice(rng, c.id, ids(wrong.slice(0, 3))),
       solution: c.id,
@@ -1284,7 +1284,7 @@ function stader(w, rng, level) {
     const lake = pick(rng, w.lakes.filter((x) => atLake(x).length >= 3));
     const odd = pick(rng, w.cities.filter((c) => c.lake && far(lake)(c)));
     return {
-      ask: `Tre av städerna ligger vid ${lake}. Vilken gör det inte?`,
+      ask: `Tre av orterna ligger vid ${lake}. Vilken gör det inte?`,
       show: null,
       answer: choice(rng, odd.id, ids(some(atLake(lake)))),
       solution: odd.id,
@@ -1292,7 +1292,7 @@ function stader(w, rng, level) {
     };
   };
 
-  // Städer i andra landskap, helst i grannlandskapen när det ska vara svårt.
+  // Orter i andra landskap, helst i grannlandskapen när det ska vara svårt.
   const elsewhere = (land, list) => {
     const out = shuffle(rng, single(list).filter((c) => c.in[0] !== land));
     const nb = (c) => I(land).neighbors.includes(c.in[0]);
@@ -1303,7 +1303,7 @@ function stader(w, rng, level) {
     const c = pick(rng, single(known));
     const [land] = c.in;
     return {
-      ask: `Vilken stad ligger ${inLand(land)}?`,
+      ask: `Vilken ort ligger ${inLand(land)}?`,
       show: null,
       answer: choice(rng, c.id, ids(elsewhere(land, known).slice(0, 3))),
       solution: c.id,
@@ -1316,7 +1316,7 @@ function stader(w, rng, level) {
     const land = pick(rng, w.landskap.filter((x) => home(x).length >= 3));
     const [odd] = elsewhere(land, w.cities);
     return {
-      ask: `Tre av städerna ligger ${inLand(land)}. Vilken gör det inte?`,
+      ask: `Tre av orterna ligger ${inLand(land)}. Vilken gör det inte?`,
       show: null,
       answer: choice(rng, odd.id, ids(some(home(land)))),
       solution: odd.id,
@@ -1331,7 +1331,7 @@ function stader(w, rng, level) {
     const [c, next, ...rest] = some(known, 4).sort((p, q) => (up ? 1 : -1) * (p.at[1] - q.at[1]));
     if (Math.abs(c.at[1] - next.at[1]) < 60) return null;
     return {
-      ask: `Vilken av städerna ligger längst ${up ? 'norrut' : 'söderut'}?`,
+      ask: `Vilken av orterna ligger längst ${up ? 'norrut' : 'söderut'}?`,
       show: null,
       answer: choice(rng, c.id, ids([next, ...rest])),
       solution: c.id,
@@ -1339,12 +1339,12 @@ function stader(w, rng, level) {
     };
   };
 
-  // En prick på kartan över landsdelen. Vilken stad är det?
+  // En prick på kartan över landsdelen. Vilken ort är det?
   const dot = () => {
     const c = pick(rng, known);
     const crop = partCrop(w.geo, c.part);
     const same = w.cities.filter((x) => x !== c && x.part === c.part);
-    // Lätt: städer långt bort. Svårt: de närmaste, men inte så nära att prickarna täcker varandra.
+    // Lätt: orter långt bort. Svårt: de närmaste, men inte så nära att prickarna täcker varandra.
     const wrong =
       level >= 4
         ? same.filter((x) => dist(x, c) >= 25).sort((p, q) => dist(p, c) - dist(q, c))
@@ -1353,7 +1353,7 @@ function stader(w, rng, level) {
     const map = { crop, plain: level === 5, pin: c.at };
     const fs = showSize(crop, 17);
     return {
-      ask: 'Vilken stad ligger vid pricken?',
+      ask: 'Vilken ort ligger vid pricken?',
       show: { kind: 'map', map },
       answer: choice(rng, c.id, ids(wrong.slice(0, 3))),
       solution: c.id,
@@ -1362,7 +1362,7 @@ function stader(w, rng, level) {
     };
   };
 
-  // Fyra prickar med bokstäver. Vilken är staden?
+  // Fyra prickar med bokstäver. Vilken är orten?
   const LETTERS = ['A', 'B', 'C', 'D'];
   const dots = () => {
     const part = pick(rng, PARTS);
@@ -1414,12 +1414,12 @@ function stader(w, rng, level) {
     const p = pick(rng, byLevel)();
     if (p) return p;
   }
-  throw new Error('stader: hittade ingen uppgift');
+  throw new Error('orter: hittade ingen uppgift');
 }
 
 // ---------- Ut ----------
 
-const MAKERS = { baklanges, vokaltjuven, soppa, flatan, gomda, ordmatte, gator, sen, udda, rakna, detektiven, vatten, landsdelar, stader, skuggan, galna, felkartan, zoomen };
+const MAKERS = { baklanges, vokaltjuven, soppa, flatan, gomda, ordmatte, gator, sen, udda, rakna, detektiven, vatten, landsdelar, orter, skuggan, galna, felkartan, zoomen };
 
 export const TYPE_IDS = TYPES.map((t) => t.id);
 

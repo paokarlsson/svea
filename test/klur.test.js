@@ -462,34 +462,34 @@ test('landsdelar: det som frågan påstår stämmer med kartdatan', () => {
   assert.deepEqual([...kinds].sort(), ['choice', 'map', 'mapset', 'shape']);
 });
 
-// ---------- Städer ----------
+// ---------- Orter ----------
 
 const NAMES = { G: 'Götaland', S: 'Svealand', N: 'Norrland' };
 const cityOf = (id) => CITIES.find((c) => c.id === id);
 const lakeKm = (c, lake) => (inRings(c.at, geo.byId.get(lake).rings) ? 0 : distToRings(c.at, geo.byId.get(lake).rings));
 
-test('städerna ligger i sitt landskap på kartan och vid sin sjö', () => {
+test('orterna ligger i sitt landskap på kartan och vid sin sjö', () => {
   assert.equal(new Set(CITIES.map((c) => c.id)).size, CITIES.length);
   for (const c of CITIES) {
     assert.ok(!names.includes(c.id) && [1, 2, 3].includes(c.l), c.id);
-    // Kusten är förenklad, så en hamnstad kan hamna någon kilometer ut i vattnet.
+    // Kusten är förenklad, så en hamnort kan hamna någon kilometer ut i vattnet.
     const hit = geo.landskap.filter((l) => inRings(c.at, l.rings)).map((l) => l.id);
     assert.ok(hit.length <= 1 && hit.every((id) => c.in.includes(id)), `${c.id} ligger i ${hit}`);
     for (const id of c.in) assert.ok(hit.includes(id) || distToRings(c.at, geo.byId.get(id).rings) < 3, `${c.id} – ${id}`);
     assert.equal(new Set(c.in.map((id) => geo.byId.get(id).part)).size, 1, c.id);
     if (c.lake) assert.ok(lakeKm(c, c.lake) < 5, `${c.id} – ${c.lake}: ${lakeKm(c, c.lake)}`);
-    // En stad får inte ligga så nära en annan sjö att den lika gärna kunde höra dit.
+    // En ort får inte ligga så nära en annan sjö att den lika gärna kunde höra dit.
     for (const s of geo.lakes) if (s.id !== c.lake) assert.ok(!c.lake || lakeKm(c, s.id) > 15, `${c.id} – ${s.id}`);
   }
-  // Alla landskap har minst en stad, och var tredje stad är lätt.
+  // Alla landskap har minst en ort, och var tredje ort är lätt.
   for (const l of geo.landskap) assert.ok(CITIES.some((c) => c.in.includes(l.id)), l.id);
   assert.ok(CITIES.filter((c) => c.l === 1).length >= 20);
 });
 
-test('städer: det som frågan påstår stämmer med kartan', () => {
+test('orter: det som frågan påstår stämmer med kartan', () => {
   const kinds = new Set();
   let m;
-  for (const p of many('stader', 1500)) {
+  for (const p of many('orter', 1500)) {
     const where = `nivå ${p.level}: ${p.ask} → ${p.solution}`;
     const a = p.answer;
     const rest = a.kind === 'choice' ? others(p) : [];
@@ -503,26 +503,26 @@ test('städer: det som frågan påstår stämmer med kartan', () => {
     } else if ((m = p.ask.match(/^Vid vilken sjö ligger (.+)\?$/))) {
       assert.equal(cityOf(m[1]).lake, p.solution, where);
       for (const o of rest) assert.ok(lakeKm(cityOf(m[1]), o) > 25, `${where}: ${o}`);
-    } else if ((m = p.ask.match(/^Vilken stad ligger vid (?!pricken)(.+)\?$/))) {
+    } else if ((m = p.ask.match(/^Vilken ort ligger vid (?!pricken)(.+)\?$/))) {
       assert.equal(cityOf(p.solution).lake, m[1], where);
       for (const o of rest) assert.ok(lakeKm(cityOf(o), m[1]) > 25, `${where}: ${o}`);
-    } else if ((m = p.ask.match(/^Tre av städerna ligger vid (.+)\. Vilken gör det inte\?$/))) {
+    } else if ((m = p.ask.match(/^Tre av orterna ligger vid (.+)\. Vilken gör det inte\?$/))) {
       assert.ok(rest.every((o) => cityOf(o).lake === m[1]) && lakeKm(cityOf(p.solution), m[1]) > 25, where);
-    } else if ((m = p.ask.match(/^Vilken stad ligger (?:i|på) (.+)\?$/))) {
+    } else if ((m = p.ask.match(/^Vilken ort ligger (?:i|på) (.+)\?$/))) {
       assert.deepEqual(cityOf(p.solution).in, [m[1]], where);
       assert.ok(rest.every((o) => cityOf(o).in.length === 1 && cityOf(o).in[0] !== m[1]), where);
-    } else if ((m = p.ask.match(/^Tre av städerna ligger (?:i|på) (.+)\. Vilken gör det inte\?$/))) {
+    } else if ((m = p.ask.match(/^Tre av orterna ligger (?:i|på) (.+)\. Vilken gör det inte\?$/))) {
       assert.ok(rest.every((o) => cityOf(o).in.join() === m[1]), where);
       assert.ok(cityOf(p.solution).in.length === 1 && cityOf(p.solution).in[0] !== m[1], where);
-    } else if ((m = p.ask.match(/^Vilken av städerna ligger längst (norrut|söderut)\?$/))) {
+    } else if ((m = p.ask.match(/^Vilken av orterna ligger längst (norrut|söderut)\?$/))) {
       const sign = m[1] === 'norrut' ? 1 : -1;
       for (const o of rest) assert.ok(sign * (cityOf(o).at[1] - cityOf(p.solution).at[1]) >= 60, `${where}: ${o}`);
-    } else if (/^Vilken stad ligger vid pricken\?$/.test(p.ask)) {
+    } else if (/^Vilken ort ligger vid pricken\?$/.test(p.ask)) {
       const c = cityOf(p.solution);
       const [x, y, w, h] = p.show.map.crop;
       assert.deepEqual(p.show.map.pin, c.at, where);
       assert.ok(c.at[0] > x && c.at[0] < x + w && c.at[1] > y && c.at[1] < y + h, where);
-      // De andra städerna ligger tydligt någon annanstans.
+      // De andra orterna ligger tydligt någon annanstans.
       for (const o of rest) assert.ok(Math.hypot(cityOf(o).at[0] - c.at[0], cityOf(o).at[1] - c.at[1]) >= 25, `${where}: ${o}`);
     } else {
       m = p.ask.match(/^Vilken prick är (.+)\?$/);

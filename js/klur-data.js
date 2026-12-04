@@ -1,4 +1,4 @@
-// Det handskrivna innehållet i Kluriga kartan: sorterna, städerna, gåtor,
+// Det handskrivna innehållet i Kluriga kartan: sorterna, orterna, gåtor,
 // ordmatte, gömda namn och mönster. Allt som går att räkna fram ur kartan görs i klur-puzzles.js.
 
 // Sorterna i den ordning de står på startskärmen i Passa kartan. soft är
@@ -17,7 +17,7 @@ export const TYPES = [
   { id: 'detektiven', title: 'Detektiven', soft: 'Detek\u00ADtiven', color: 'var(--lilac)' },
   { id: 'vatten', title: 'Sjöar och älvar', color: 'var(--coral)' },
   { id: 'landsdelar', title: 'Landsdelar', soft: 'Lands\u00ADdelar', color: '#9fe3ff' },
-  { id: 'stader', title: 'Städer', color: '#ffa94d' },
+  { id: 'orter', title: 'Orter', color: '#ffa94d' },
   { id: 'skuggan', title: 'Skuggan', color: '#b5e86b' },
   { id: 'galna', title: 'Galna kartan', color: '#ff9ecd' },
   { id: 'felkartan', title: 'Felkartan', color: 'var(--sun)' },
@@ -29,9 +29,10 @@ export const PART_NAMES = { G: 'Götaland', S: 'Svealand', N: 'Norrland' };
 // Landskap utan kust mot havet.
 export const INLAND = ['Dalsland', 'Värmland', 'Närke', 'Västmanland', 'Dalarna', 'Härjedalen', 'Jämtland', 'Lappland'];
 
-// Städer och orter. l är hur känd staden är (1 störst, 3 minst), at platsen på
-// kartan (SWEREF 99 TM i kilometer: x = E − 215, y = 7700 − N), in landskapet
-// och lake sjön som staden ligger vid. Stockholm och Göteborg ligger i två landskap.
+// Orter: städer och några mindre tätorter. l är hur känd orten är (1 störst,
+// 3 minst), at platsen på kartan (SWEREF 99 TM i kilometer: x = E − 215,
+// y = 7700 − N), in landskapet och lake sjön som orten ligger vid. Stockholm
+// och Göteborg ligger i två landskap.
 export const CITIES = [
   { id: 'Malmö', l: 1, at: [159.2, 1536.1], in: ['Skåne'] },
   { id: 'Helsingborg', l: 1, at: [141.4, 1486.4], in: ['Skåne'] },
