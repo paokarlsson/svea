@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildGeo, parsePath, hitTest, inRings, insideCrop, mapSvg, shapeSvg } from '../js/klur-map.js';
-import { buildWorld, makePuzzle, makeRoute, isRight, lettersOf, hiddenSpan, TYPE_IDS } from '../js/klur-puzzles.js';
+import { buildWorld, makePuzzle, makeRoute, isRight, lettersOf, hiddenSpan, twistFor, TYPE_IDS, TWISTS } from '../js/klur-puzzles.js';
 import { GATOR, ORDMATTE, GOMDA, MONSTER, INLAND, TYPES } from '../js/klur-data.js';
 
 const data = JSON.parse(readFileSync(new URL('../data/sverige.json', import.meta.url)));
@@ -118,9 +118,27 @@ test('varje sort ger uppgifter med exakt ett rätt svar på alla nivåer', () =>
   }
 });
 
-test('menyn har en ruta per sort', () => {
+test('varje sort har en titel och en färg till startskärmen', () => {
   assert.equal(new Set(TYPE_IDS).size, TYPES.length);
-  for (const t of TYPES) assert.ok(t.title && t.blurb && (t.glyph || t.shape), t.id);
+  for (const t of TYPES) {
+    assert.ok(t.title && t.color, t.id);
+    if (t.soft) assert.equal(t.soft.replaceAll('\u00AD', ''), t.title, t.id);
+  }
+});
+
+test('galna frågor: bara ord och rader vänds, och siffror får bara skaka', () => {
+  const rng = seeded(5);
+  const seen = new Set();
+  for (const type of TYPE_IDS) {
+    for (const p of many(type, 100)) {
+      const twist = twistFor(p, rng, 1);
+      if (twist) seen.add(`${type}:${twist}`);
+      if (twist) assert.ok(p.show && TWISTS.includes(twist), type);
+      if (twist && twist !== 'wobble') assert.ok(['baklanges', 'vokaltjuven', 'soppa'].includes(type), type);
+      assert.equal(twistFor(p, rng, 0), null);
+    }
+  }
+  assert.ok(seen.has('baklanges:flip') && seen.has('kod:wobble') && !seen.has('gator:wobble'), [...seen].join());
 });
 
 // ---------- Ordlekar ----------

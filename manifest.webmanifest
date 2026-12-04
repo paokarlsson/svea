@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Kluriga kartan",
   "short_name": "Kluriga kartan",
-  "description": "Kluringar och pussel med Sveriges landskap, älvar och sjöar.",
+  "description": "Sällskapsspel med kluringar om Sveriges landskap, älvar och sjöar.",
   "lang": "sv",
   "start_url": "./",
   "scope": "./",

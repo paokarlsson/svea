@@ -1,8 +1,8 @@
 # Kluriga kartan
 
-Kluringar och pussel för en spelare, med Sveriges landskap, älvar och sjöar
-som spelbräde. Ordlekar, koder, mönster och kartor som har ställts på huvudet,
-plus ett pussel av landskapen.
+Sällskapsspel för en mobil och ett helt sällskap, med Sveriges landskap, älvar
+och sjöar som spelbräde. Ordlekar, koder, mönster och kartor som har ställts på
+huvudet.
 
 Allt handlar om de 25 landskapen, 14 älvar och 9 sjöar, men ingen fråga är ett
 rent förhör. Man ska klura ut svaret.
@@ -11,20 +11,34 @@ Spelet är en installerbar webbapp utan konton eller server, och fungerar helt
 offline när det har öppnats en gång. Det ligger på
 <https://paokarlsson.github.io/svea/>.
 
-## Spelet
+## Passa kartan
 
-- **Resan norrut:** 15 stopp längs en slumpad väg genom grannlandskap från
-  Skåne till Lappland. Varje stopp är en kluring, och de blir svårare ju längre
-  norrut man kommer. Fel svar eller slut på tid kostar ett av tre liv. Rekordet
-  sparas på mobilen.
-- **Fritt spel:** välj en sorts kluring och spela åtta i rad med stigande
-  svårighet. Resultatet ger upp till tre stjärnor per sort. **Blandat kaos**
-  blandar alla sorter.
-- **Sverigepusslet:** dra landskapen på plats i Götaland, Svealand, Norrland
-  eller hela Sverige. Gränserna kan döljas, och i galet läge ligger bitarna
-  vridna och snurras med ett tryck. Bästa tiden sparas.
+Mobilen är en bomb med dold timer. Lös kluringen och skicka mobilen till den
+vars namn dyker upp. Den som håller mobilen när det smäller förlorar ett liv.
+Sist kvar vinner. Spelet är byggt på samma sätt som
+[Passa flaggan](https://github.com/paokarlsson/passa-flaggan), med kluringar i
+stället för flaggor.
 
-Det finns 16 sorters kluringar:
+- 2–8 spelare med alias och ålder. Åldern föreslår en nivå (under 9 Barn,
+  9–14 Normal, 15+ Nörd) som går att ändra.
+- Alla har 3 liv. Bomben har en dold timer: 2,5–4 minuter första rundan, och
+  varje runda blir cirka 10 % kortare, ner till 75 sekunder.
+- De första varven tickar pulsen lugnt (två varv, eller ett med 5 spelare eller
+  fler). Sedan ökar tempot fram till smällen. Det lugna läget slutar senast när
+  halva tiden har gått.
+- På startskärmen kryssar man i en eller flera sorters kluringar. De blandas
+  fråga för fråga. Den som sprängs väljer en eller två av dem till nästa runda,
+  på skärmen före rundan, eller ingen och får då alla blandade.
+- Rätt svar: nästa spelares namn visas och mobilen skickas. Timern tickar under
+  överlämningen, och smäller det då är det mottagaren som förlorar livet.
+- Fel svar: facit visas under 3 sekunders spärr, 5 sekunder dras från bomben
+  och sedan kommer en ny kluring.
+- Ungefär var tionde kluring byts mot ett frikort som skickar vidare direkt.
+- Ordningen slumpas, men alla får en tur per varv och ingen får mobilen två gånger i rad.
+- Matchen sparas hela tiden. Stängs appen mitt i en runda fortsätter den
+  pausad nästa gång.
+
+### Sorterna
 
 | Sort | Vad man gör |
 | --- | --- |
@@ -45,27 +59,62 @@ Det finns 16 sorters kluringar:
 | Felkartan | Någon har bytt plats på skyltarna |
 | Zoomen | Var är vi? Kartan är inzoomad |
 
-Från början spelar man utan tid. Med tid påslagen i menyn har man 40–75
-sekunder per kluring beroende på sort. På de svårare nivåerna skriver man svaret med
-bokstavsbrickor i stället för att välja bland alternativ, och ibland vänds
-uppgiften upp och ner eller börjar skaka.
+### Svårighetstrappa
+
+Varje sort har fem nivåer. På de svårare skriver man svaret med
+bokstavsbrickor eller trycker på kartan i stället för att välja bland
+alternativ, och ibland vänds uppgiften upp och ner eller börjar skaka.
+
+Svårigheten följer rundan. Trappan har lika många steg som matchen kan ha
+rundor (liv × spelare − 1), men minst 10, så att den inte blir för brant med få
+spelare. Revansch börjar om från första steget. Spelarens nivå styr var i
+trappan kluringarna ligger:
+
+| Nivå | Kluringarnas nivå | Alternativ |
+|---|---|---|
+| Barn | 1–2 | 3 |
+| Normal | 1–4 | 4 |
+| Nörd | 2–5 | 4 |
+
+## Spela själv
+
+- **Resan norrut:** 15 stopp längs en slumpad väg genom grannlandskap från
+  Skåne till Lappland. Varje stopp är en kluring, och de blir svårare ju längre
+  norrut man kommer. Fel svar kostar ett av tre liv. Från början spelar man
+  utan tid. Med tid påslagen har man 40–75 sekunder per kluring beroende på
+  sort. Rekordet sparas på mobilen.
+- **Sverigepusslet:** dra landskapen på plats i Götaland, Svealand, Norrland
+  eller hela Sverige. Gränserna kan döljas, och i galet läge ligger bitarna
+  vridna och snurras med ett tryck. Bästa tiden sparas.
+
+## Kluringarna
 
 Alla kluringar byggs av data. Kartfrågorna, grannarna och bokstavslekarna
 räknas fram ur `data/sverige.json`, och testerna kontrollerar att varje sort
 på varje nivå har exakt ett rätt svar. Gåtorna, ordmatten och de gömda orden
 är skrivna för hand i `js/klur-data.js`.
 
-Rekord, stjärnor och inställningar sparas bara i webbläsaren (localStorage).
-Spelet låg tidigare i Passa flaggan, och rekord och stjärnor som sparades där
-tas med första gången Kluriga kartan öppnas.
+Spelare, valda sorter, pågående match, rekord och inställningar sparas bara i
+webbläsaren (localStorage). Kluringarna låg tidigare som ett eget spel i Passa
+flaggan, och rekordet på Resan norrut därifrån tas med första gången Kluriga
+kartan öppnas.
 
 ## Ljud
 
-Ljudeffekterna syntetiseras med Web Audio API, bara musiken är ljudfiler. När
-klockan går tickar en puls som ökar mot slutet, och tar tiden slut tystnar allt
-innan det smäller. Rätt och fel svar har varsitt kort ljud. Menyn har låg
-musik (`ljud/meny.mp3`) och vinsterna en vinnarlåt (`ljud/vinnare.mp3`). Ljud
-av/på finns i menyn.
+Ljudeffekterna syntetiseras med Web Audio API, bara musiken är ljudfiler. Det
+är gjort för en stor Bluetooth-högtalare men mixat så att det hörs även i
+mobilens egen högtalare.
+
+- **Puls:** ett hjärtslag som ligger lugnt på 60 slag per minut de första
+  varven och sedan ökar till 180 slag per minut fram till smällen. Ibland
+  saktar det in en stund (en fint) så att man inte kan räkna ut timern. Ett
+  fel svar får tempot att hoppa upp direkt.
+- **Rätt, fel och frikort:** korta ljud under 200 ms.
+- **Smällen:** allt tystnar och skärmen fryser i cirka 0,3 s plus
+  Bluetooth-fördröjningen. Sedan kommer smällen i ljud och bild samtidigt.
+- **Musik:** menyn och startskärmen har låg musik (`ljud/meny.mp3`) och
+  vinnaren en vinnarlåt (`ljud/vinnare.mp3`). Under matchen spelas ingen musik.
+- Ljud av/på finns i menyn, på startskärmen och i pausrutan.
 
 ## Utveckling
 
@@ -73,7 +122,7 @@ Inga beroenden behövs, bara Node 22 och Python för den lokala servern.
 
 ```sh
 npm start        # http://localhost:8000
-npm test         # tester av kluringarna, kartan och pulsen
+npm test         # tester av spelmotorn, kluringarna, kartan och pulsen
 npm run build    # efter ändringar i data/, js/, css/, index.html eller icons/
 ```
 
@@ -84,7 +133,11 @@ versionen i `sw.js`. Båda ska checkas in. CI kontrollerar att de är aktuella.
 ### Struktur
 
 - `js/main.js`: start, ljud av/på, blinkningar, konfetti, bakåtknappen och uppdateringar
-- `js/klur.js`: skärmarna (meny, resa, fritt spel)
+- `js/game.js`: spelmotorn för Passa kartan (faser, bomb, liv, frikort, nivåer), utan DOM
+- `js/order.js`: turordningen
+- `js/passa.js`: skärmarna i Passa kartan (startskärm, överlämning, smäll, vinnare)
+- `js/klur.js`: menyn och Resan norrut
+- `js/klur-view.js`: det spelen ritar kluringar med (uppgift, svarsdel, facit)
 - `js/klur-puzzles.js`: bygger kluringarna och rättar svaren, utan DOM
 - `js/klur-data.js`: sorterna och de handskrivna kluringarna
 - `js/klur-map.js`: kartgeometri, träfftest och kartritning, utan DOM
@@ -105,6 +158,8 @@ vid push till `main`. Det kräver att **Settings → Pages → Source** står p�
 
 - Spelet är provspelat i en mobilstor webbläsare med mus, inte på en riktig
   pekskärm. Pusslets drag-och-släpp är det som mest behöver provas där.
+- Bombens tider och straffet för fel svar är valda på känn och inte provade
+  med ett riktigt sällskap. De står i `RULES` i `js/game.js`.
 - Vibration fungerar inte på iPhone (Safari saknar Vibration API).
 - På iPhone sätts `navigator.audioSession.type = "playback"` så att ljudet
   hörs trots ljudlöst läge. Det kräver iOS 16.4 eller senare.

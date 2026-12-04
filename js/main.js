@@ -83,13 +83,24 @@ function startConfetti(canvas) {
   draw();
 }
 
-const klur = createKlur({ app, audio, flash, startConfetti, soundToggle, toggleSound, keepAwake });
+const klur = createKlur({
+  app,
+  audio,
+  flash,
+  startConfetti,
+  soundToggle,
+  toggleSound,
+  keepAwake,
+  // En sparad match har tagits fram igen: lägg bakåtsteget på plats.
+  changed: () => syncHistory(),
+});
 
 // ---------- Bakåt ----------
 
 // Utanför menyn ligger ett extra steg i historiken, så att bakåt-knappen eller
-// svepet tar en tillbaka i spelet i stället för att stänga det. I menyn tas
-// steget bort igen, och då lämnar bakåt appen som vanligt.
+// svepet tar en tillbaka i spelet i stället för att stänga det. Mitt i en
+// match i Passa kartan pausar bakåt bara. I menyn tas steget bort igen, och
+// då lämnar bakåt appen som vanligt.
 let guarded = false;
 let skipPop = false;
 
@@ -127,17 +138,22 @@ for (const type of ['touchend', 'click', 'keydown']) {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') audio.sleep();
-  else {
+  if (document.visibilityState === 'hidden') {
+    klur.sleep(); // pausar och sparar en pågående match
+    audio.sleep();
+  } else {
     audio.wake();
     keepAwake();
   }
 });
 
+// Sista chansen att spara när sidan stängs.
+window.addEventListener('pagehide', () => klur.sleep());
+
 // ---------- Uppdateringar ----------
 
 // En ny version installeras i bakgrunden av service workern. När den tar över
-// laddas sidan om, men bara i menyerna: en pågående omgång avbryts aldrig.
+// laddas sidan om, men bara i menyerna: en pågående omgång eller match avbryts aldrig.
 let updateReady = false;
 
 function watchForUpdates() {

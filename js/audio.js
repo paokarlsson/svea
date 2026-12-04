@@ -1,10 +1,11 @@
 // Ljudmotorn. Spelets ljud syntetiseras med Web Audio API. Bara musiken i
 // menyn och på vinnarskärmen är ljudfiler (ljud/).
 //
-// Pulsen tickar medan klockan går och ökar mot slutet. Tar tiden slut tystnar
-// allt och sedan smäller det. Bluetooth fördröjer ljudet 150–300 ms, så bilden
-// väntar in smällen (se explode()). Mobilen ger återkoppling med färg och
-// vibration.
+// Högtalaren (ofta Bluetooth) bär stämningen: pulsen tickar medan bomben
+// eller klockan går och ökar mot slutet, och sedan smäller det. Mobilen ger
+// den personliga återkopplingen med färg och vibration. Bluetooth fördröjer
+// ljudet 150–300 ms, så inget ljud kräver exakt synk med bilden. Undantaget är
+// smällen: allt tystnar, och bilden väntar in ljudet (se explode()).
 //
 // Kedja: källor → bussar (puls, effekter, smäll, musik) → master → limiter → högtalare
 import { Fintes, baseBpm } from './tempo.js';
@@ -292,6 +293,13 @@ export class AudioEngine {
     const t = this.now();
     this.osc('sawtooth', t, 0.18, 150, 110, 0.3, this.sfxBus);
     this.osc('square', t, 0.18, 156, 114, 0.15, this.sfxBus);
+  }
+
+  // Frikort: en snabb uppåtgående treklang, under 200 ms.
+  card() {
+    if (!this.ready) return;
+    const t = this.now();
+    [784, 988, 1175].forEach((f, i) => this.osc('triangle', t + i * 0.05, 0.1, f, f, 0.2, this.sfxBus));
   }
 
   // ---------- Musik ----------
