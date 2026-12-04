@@ -1,8 +1,9 @@
-name: Publicera
+name: Test och publicera
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -15,7 +16,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run build
+      - name: Genererade filer ska vara incheckade
+        run: git diff --exit-code -- precache.js sw.js
+      - run: npm test
+
   deploy:
+    if: github.event_name != 'pull_request'
+    needs: test
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -25,7 +40,7 @@ jobs:
       - name: Plocka ut filerna som ska publiceras
         run: |
           mkdir _site
-          cp index.html mapdata.js ovningsblad.pdf _site/
+          cp -r index.html manifest.webmanifest sw.js precache.js css js data icons ljud fonts _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
       - id: deployment

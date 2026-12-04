@@ -1,0 +1,11 @@
+{
+  "name": "kluriga-kartan",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "npm run check --silent && node --test",
+    "start": "python3 -m http.server 8000",
+    "check": "for f in js/*.js sw.js scripts/*.mjs; do node --check \"$f\" || exit 1; done"
+  }
+}
