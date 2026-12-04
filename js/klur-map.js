@@ -81,6 +81,16 @@ export function distToRings([px, py], rings) {
   return best;
 }
 
+// Ytan i kvadratkilometer. En delbana som ligger inuti en annan är ett hål (en ö i sjön).
+export function areaOf(rings) {
+  const ring = (r) => {
+    let sum = 0;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) sum += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]);
+    return Math.abs(sum) / 2;
+  };
+  return rings.reduce((sum, r) => sum + (rings.some((o) => o !== r && inRings(r[0], [o])) ? -ring(r) : ring(r)), 0);
+}
+
 // Bygger ett uppslagsverk över kartans 48 saker. kind: 'landskap', 'river' eller 'lake'.
 export function buildGeo(data) {
   const items = [];
@@ -189,6 +199,7 @@ function frame([x, y, w, h], rot, flip) {
 //   labels    [{ at: [x, y], text, from: [x, y] }], from ger ett streck till platsen
 //   hole      id på ett landskap som ritas som ett hål
 //   pin       [x, y] en markering
+//   pins      [{ at: [x, y], text, cls }] flera markeringar med en bokstav i
 //   trail     { points: [[x, y], …], done: n } en resväg med n avklarade stopp
 //   fontSize  textstorlek i kartenheter
 export function mapSvg(geo, opt = {}) {
@@ -227,6 +238,11 @@ export function mapSvg(geo, opt = {}) {
       o += `<circle class="stop ${i < done ? 'done' : i === done ? 'here' : ''}" cx="${r1(x)}" cy="${r1(y)}" r="${r1(i === done ? r * 1.7 : r)}"/>`;
     });
   }
+  for (const p of opt.pins ?? []) {
+    const [x, y] = p.at;
+    o += `<circle class="pin-dot ${p.cls ?? ''}" cx="${r1(x)}" cy="${r1(y)}" r="${r1(fs * 0.85)}"/>`;
+    o += `<text class="pin-lbl" x="${r1(x)}" y="${r1(y + fs * 0.36)}" font-size="${r1(fs)}" text-anchor="middle">${escXml(p.text)}</text>`;
+  }
   for (const lb of opt.labels ?? []) {
     const [x, y] = lb.at;
     if (lb.from) {
@@ -243,27 +259,36 @@ export function mapSvg(geo, opt = {}) {
 }
 
 // En silhuett, inpassad i en ruta 100 × 100. Kan vridas hur som helst och spegelvändas.
+// Flera former (en lista av banor) blir en gemensam silhuett, till exempel en landsdel.
 export function shapeSvg(rings, { rot = 0, flip = false, fill = 'var(--ink)', cls = '' } = {}) {
-  const [bx0, by0, bx1, by1] = bboxOf(rings);
+  const shapes = Array.isArray(rings[0]?.[0]?.[0]) ? rings : [rings];
+  const [bx0, by0, bx1, by1] = bboxOf(shapes.flat());
   const cx = (bx0 + bx1) / 2;
   const cy = (by0 + by1) / 2;
   const a = (rot * Math.PI) / 180;
   const cos = Math.cos(a);
   const sin = Math.sin(a);
-  const turned = rings.map((ring) =>
-    ring.map(([x, y]) => {
-      const dx = (flip ? -1 : 1) * (x - cx);
-      const dy = y - cy;
-      return [dx * cos - dy * sin, dx * sin + dy * cos];
-    }),
+  const turned = shapes.map((shape) =>
+    shape.map((ring) =>
+      ring.map(([x, y]) => {
+        const dx = (flip ? -1 : 1) * (x - cx);
+        const dy = y - cy;
+        return [dx * cos - dy * sin, dx * sin + dy * cos];
+      }),
+    ),
   );
-  const [x0, y0, x1, y1] = bboxOf(turned);
+  const [x0, y0, x1, y1] = bboxOf(turned.flat());
   const pad = 7;
   const scale = (100 - 2 * pad) / Math.max(x1 - x0, y1 - y0);
   const ox = 50 - ((x0 + x1) / 2) * scale;
   const oy = 50 - ((y0 + y1) / 2) * scale;
-  const d = turned
-    .map((ring) => 'M' + ring.map(([x, y]) => `${r1(x * scale + ox)} ${r1(y * scale + oy)}`).join(' ') + 'z')
+  // Delarna i en sammansatt silhuett får en tunn kant i samma färg, så att skarvarna inte syns.
+  const seam = shapes.length > 1 ? ` stroke="${fill}" stroke-width="0.7" stroke-linejoin="round"` : '';
+  const paths = turned
+    .map((shape) => {
+      const d = shape.map((ring) => 'M' + ring.map(([x, y]) => `${r1(x * scale + ox)} ${r1(y * scale + oy)}`).join(' ') + 'z').join('');
+      return `<path d="${d}" fill="${fill}" fill-rule="evenodd"${seam}/>`;
+    })
     .join('');
-  return `<svg class="kshape ${cls}" viewBox="0 0 100 100" aria-hidden="true"><path d="${d}" fill="${fill}" fill-rule="evenodd"/></svg>`;
+  return `<svg class="kshape ${cls}" viewBox="0 0 100 100" aria-hidden="true">${paths}</svg>`;
 }

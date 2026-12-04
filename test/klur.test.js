@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildGeo, parsePath, hitTest, inRings, insideCrop, mapSvg, shapeSvg } from '../js/klur-map.js';
+import { buildGeo, parsePath, hitTest, inRings, distToRings, insideCrop, mapSvg, shapeSvg, areaOf } from '../js/klur-map.js';
 import { buildWorld, makePuzzle, makeRoute, isRight, lettersOf, hiddenSpan, twistFor, TYPE_IDS, TWISTS } from '../js/klur-puzzles.js';
-import { GATOR, ORDMATTE, GOMDA, MONSTER, INLAND, TYPES } from '../js/klur-data.js';
+import { GATOR, ORDMATTE, GOMDA, MONSTER, INLAND, TYPES, CITIES } from '../js/klur-data.js';
 
 const data = JSON.parse(readFileSync(new URL('../data/sverige.json', import.meta.url)));
 const geo = buildGeo(data);
@@ -27,7 +27,6 @@ function* many(type, n = 400, seed = 7) {
   for (let i = 0; i < n; i++) yield makePuzzle(world, type, 1 + (i % 5), rng, seen);
 }
 
-const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ';
 const sorted = (s) => [...s].sort().join('');
 
 // ---------- Kartan ----------
@@ -68,13 +67,28 @@ test('grannar i datan är ömsesidiga och landskapen utan kust finns', () => {
 });
 
 test('kartan och skuggorna blir giltig SVG-text', () => {
-  const svg = mapSvg(geo, { rot: 90, flip: true, labels: [{ at: [10, 10], text: 'A & B' }], pin: [5, 5] });
+  const svg = mapSvg(geo, { rot: 90, flip: true, labels: [{ at: [10, 10], text: 'A & B' }], pin: [5, 5], pins: [{ at: [7, 7], text: 'C', cls: 'right' }] });
   assert.match(svg, /^<svg class="kmap/);
   assert.match(svg, /A &amp; B/);
+  assert.match(svg, /<circle class="pin-dot right"[^>]*\/><text class="pin-lbl"[^>]*>C<\/text>/);
   assert.equal((svg.match(/class="ls /g) ?? []).length, 25);
   const shape = shapeSvg(geo.byId.get('Gotland').rings, { rot: 45, flip: true });
   const nums = shape.match(/-?\d+(\.\d+)?/g).map(Number);
   assert.ok(Math.max(...nums) <= 100 && Math.min(...nums) >= 0);
+  // Flera former blir en gemensam silhuett med en bana per form.
+  const group = shapeSvg(['Öland', 'Gotland', 'Småland'].map((id) => geo.byId.get(id).rings), { rot: 90 });
+  assert.equal((group.match(/<path /g) ?? []).length, 3);
+});
+
+test('ytan räknas i kvadratkilometer, och öar i en sjö räknas bort', () => {
+  assert.equal(areaOf(parsePath('M0 0l10 0 0 10-10 0z')), 100);
+  assert.equal(areaOf(parsePath('M0 0l10 0 0 10-10 0zM2 2l2 0 0 2-2 0z')), 96);
+  const km2 = Object.fromEntries(geo.lakes.map((s) => [s.id, areaOf(s.rings)]));
+  // Ungefär de verkliga måtten: Vänern 5 650, Vättern 1 890, Mälaren 1 120 och Hjälmaren 480.
+  assert.ok(km2.Vänern > 5000 && km2.Vänern < 6000, km2.Vänern);
+  assert.ok(km2.Vättern > 1700 && km2.Vättern < 2100, km2.Vättern);
+  assert.ok(km2.Mälaren > 1000 && km2.Mälaren < 1300, km2.Mälaren);
+  assert.ok(km2.Hjälmaren > 420 && km2.Hjälmaren < 540, km2.Hjälmaren);
 });
 
 // ---------- Alla sorter ----------
@@ -86,10 +100,12 @@ test('varje sort ger uppgifter med exakt ett rätt svar på alla nivåer', () =>
       const a = p.answer;
       assert.ok(p.ask && p.explain && p.solution, where);
       if (a.kind === 'choice') {
-        assert.equal(a.options.length, 4, where);
-        assert.equal(new Set(a.options).size, 4, `${where} ${a.options}`);
+        // Landsdelarna är bara tre, så där finns inget fjärde alternativ.
+        const n = a.options.join() === 'Götaland,Svealand,Norrland' ? 3 : 4;
+        assert.equal(a.options.length, n, where);
+        assert.equal(new Set(a.options).size, n, `${where} ${a.options}`);
         assert.equal(a.options[a.correct], p.solution, where);
-        assert.ok(isRight(p, a.correct) && !isRight(p, (a.correct + 1) % 4), where);
+        assert.ok(isRight(p, a.correct) && !isRight(p, (a.correct + 1) % n), where);
       } else if (a.kind === 'tiles') {
         const need = lettersOf(p.solution);
         assert.equal(lettersOf(a.word), need, where);
@@ -138,7 +154,7 @@ test('galna frågor: bara ord och rader vänds, och siffror får bara skaka', ()
       assert.equal(twistFor(p, rng, 0), null);
     }
   }
-  assert.ok(seen.has('baklanges:flip') && seen.has('kod:wobble') && !seen.has('gator:wobble'), [...seen].join());
+  assert.ok(seen.has('baklanges:flip') && seen.has('flatan:wobble') && !seen.has('gator:wobble'), [...seen].join());
 });
 
 // ---------- Ordlekar ----------
@@ -195,23 +211,6 @@ test('flätan: bara det rätta paret går att fläta till texten', () => {
   }
 });
 
-test('hemlig kod: koden går att knäcka med regeln som visas', () => {
-  const decode = {
-    1: (c) => ALPHA[(ALPHA.indexOf(c) + 28) % 29],
-    2: (c) => ALPHA[(ALPHA.indexOf(c) + 1) % 29],
-    3: (c) => ALPHA[(ALPHA.indexOf(c) + 27) % 29],
-    5: (c) => ALPHA[28 - ALPHA.indexOf(c)],
-  };
-  for (const p of many('kod')) {
-    const plain =
-      p.level === 4
-        ? p.show.text.split(' ').filter((x) => x !== '/').map((n) => ALPHA[n - 1]).join('')
-        : [...p.show.text].filter((c) => c !== ' ').map(decode[p.level]).join('');
-    assert.equal(plain, lettersOf(p.solution), `nivå ${p.level}: ${p.show.text}`);
-    assert.ok(p.rule);
-  }
-});
-
 test('gömda namn: varje mening gömmer sitt namn och inget annat', () => {
   for (const g of GOMDA) {
     const flat = lettersOf(g.s);
@@ -247,8 +246,12 @@ test('gåtorna har ett rätt svar och tre olika fel svar', () => {
 
 test('mönstren har ett svar som inte finns bland de felaktiga', () => {
   for (const m of MONSTER) assert.ok(!m.w.includes(m.a) && m.w.length === 3 && new Set(m.w).size === 3, m.items.join(' '));
+  // Talföljder är borttagna: mönstren är bokstäver, ord och namn från kartan.
+  for (const m of MONSTER) assert.ok(m.items.every((x) => !/\d/.test(x)), m.items.join(' '));
+  for (let l = 1; l <= 5; l++) assert.ok(MONSTER.some((m) => m.l === l), `nivå ${l}`);
   for (const p of many('sen')) {
     assert.ok(p.show.items.length >= 3);
+    assert.ok([...p.show.items, ...p.answer.options].every((x) => !/\d/.test(x)), p.show.items.join(' '));
     assert.equal(p.answer.options.filter((o) => o === p.solution).length, 1);
   }
 });
@@ -328,6 +331,216 @@ test('detektiven: ledtrådarna pekar ut ett enda landskap, och alla behövs', ()
       sets.forEach((_, i) => assert.ok(left(sets.filter((__, k) => k !== i)).length > 1, `onödig ledtråd: ${p.show.clues[i]}`));
     }
   }
+});
+
+// ---------- Sjöar och älvar ----------
+
+const riverOf = (id) => geo.byId.get(id);
+const others = (p) => p.answer.options.filter((o) => o !== p.solution);
+
+test('varje älv och sjö hör till ett utsnitt där den syns hel', () => {
+  const water = [...world.rivers, ...world.lakes];
+  assert.deepEqual(world.regions.flatMap((r) => r.ids).sort(), [...water].sort());
+  for (const id of water) assert.ok(insideCrop(geo.byId.get(id), world.info.get(id).region.crop, 0.02), id);
+});
+
+test('sjöar och älvar: det som frågan påstår stämmer med kartdatan', () => {
+  const kinds = new Set();
+  let m;
+  for (const p of many('vatten', 1500)) {
+    const where = `nivå ${p.level}: ${p.ask} → ${p.solution}`;
+    const rest = p.answer.kind === 'choice' ? others(p) : [];
+    kinds.add(p.show?.kind ?? p.answer.kind);
+    if (/är markerad på kartan/.test(p.ask)) {
+      const { map } = p.show;
+      assert.deepEqual(map.classes, { [p.solution]: 'mark' }, where);
+      assert.ok(insideCrop(geo.byId.get(p.solution), map.crop, 0.02), where);
+      assert.ok(rest.every((o) => geo.byId.get(o).kind === geo.byId.get(p.solution).kind), where);
+      assert.deepEqual(p.reveal.shown.map.classes, { [p.solution]: 'right' }, where);
+    } else if (/^Var (ligger|rinner) .+\? Tryck på/.test(p.ask)) {
+      assert.equal(p.answer.kind, 'map', where);
+      // Minst en till av samma sort ska synas, annars finns det inget att välja på.
+      const visible = geo.items.filter((it) => it.kind === p.answer.pick && insideCrop(it, p.answer.map.crop, 0.02));
+      assert.ok(visible.length >= 3, where);
+    } else if ((m = p.ask.match(/^Vilken av sjöarna är (störst|minst)\?$/))) {
+      const a = areaOf(geo.byId.get(p.solution).rings);
+      for (const o of rest) {
+        const b = areaOf(geo.byId.get(o).rings);
+        assert.ok(m[1] === 'störst' ? a > b * 1.2 : a * 1.2 < b, where);
+      }
+    } else if ((m = p.ask.match(/^I vilket landskap ligger (.+)\?$/))) {
+      assert.deepEqual(geo.byId.get(m[1]).in, [p.solution], where);
+    } else if ((m = p.ask.match(/^Tre av landskapen når fram till (.+)\. Vilket gör det inte\?$/))) {
+      const touching = geo.byId.get(m[1]).in;
+      assert.ok(rest.every((o) => touching.includes(o)) && !touching.includes(p.solution), where);
+      assert.ok(!world.water.get(p.solution).maybe.has(m[1]), where);
+    } else if ((m = p.ask.match(/^Genom vilket landskap rinner (.+)\?$/))) {
+      const through = riverOf(m[1]).through;
+      assert.ok(through.includes(p.solution) && rest.every((o) => !world.water.get(o).maybe.has(m[1])), where);
+    } else if ((m = p.ask.match(/^Vilken älv rinner genom (.+)\?$/))) {
+      assert.ok(riverOf(p.solution).through.includes(m[1]) && rest.every((o) => !world.water.get(m[1]).maybe.has(o)), where);
+    } else if ((m = p.ask.match(/^Tre av älvarna rinner genom (.+)\. Vilken gör det inte\?$/))) {
+      assert.ok(rest.every((o) => riverOf(o).through.includes(m[1])) && !world.water.get(m[1]).maybe.has(p.solution), where);
+    } else if ((m = p.ask.match(/^Vilken älv rinner ut vid (.+)\?$/))) {
+      assert.ok(riverOf(p.solution).mouth.endsWith(` vid ${m[1]}`), where);
+      assert.ok(rest.every((o) => !riverOf(o).mouth.endsWith(m[1])), where);
+    } else if ((m = p.ask.match(/^Var rinner (.+) ut\?$/))) {
+      assert.ok(riverOf(m[1]).mouth.startsWith(`${p.solution} `) && !p.answer.options.includes(m[1]), where);
+    } else if ((m = p.ask.match(/^Vid vilken ort rinner (.+) ut\?$/))) {
+      assert.ok(riverOf(m[1]).mouth.endsWith(` vid ${p.solution}`), where);
+    } else if ((m = p.ask.match(/^Vilken av älvarna rinner ut längst (norrut|söderut)\?$/))) {
+      const sign = m[1] === 'norrut' ? 1 : -1;
+      for (const o of rest) assert.ok(sign * (riverOf(o).num - riverOf(p.solution).num) >= 2, where);
+    } else {
+      assert.equal(p.show?.kind, 'shape', where);
+      assert.equal(geo.byId.get(p.show.id).kind, 'lake', where);
+      assert.equal(p.show.id, p.solution, where);
+    }
+  }
+  assert.deepEqual([...kinds].sort(), ['choice', 'map', 'shape']);
+});
+
+// ---------- Landsdelar ----------
+
+test('landsdelar: det som frågan påstår stämmer med kartdatan', () => {
+  const partOf = (id) => geo.byId.get(id).part;
+  const inPart = (name) => geo.landskap.filter((l) => NAMES[l.part] === name).map((l) => l.id);
+  const waterParts = (id) => [...new Set((geo.byId.get(id).through ?? geo.byId.get(id).in).map(partOf))].map((k) => NAMES[k]).sort();
+  const touches = (id, name) => geo.byId.get(id).neighbors.some((n) => NAMES[partOf(n)] === name);
+  const edges = { nordligaste: (b) => b[1], sydligaste: (b) => -b[3], västligaste: (b) => b[0], östligaste: (b) => -b[2] };
+  const kinds = new Set();
+  let m;
+  for (const p of many('landsdelar', 1500)) {
+    const where = `nivå ${p.level}: ${p.ask} → ${p.solution}`;
+    const a = p.answer;
+    const rest = a.kind === 'choice' ? others(p) : [];
+    kinds.add(p.show?.kind ?? a.kind);
+    if (a.kind === 'choice' && a.options.includes('Norrland')) assert.deepEqual(a.options, ['Götaland', 'Svealand', 'Norrland'], where);
+    if (/^Vilken landsdel är färgad/.test(p.ask)) {
+      assert.deepEqual(Object.keys(p.show.map.fills).sort(), inPart(p.solution).sort(), where);
+      assert.ok(p.show.map.plain, where);
+    } else if ((m = p.ask.match(/^Tryck på ett landskap i (.+)\.$/))) {
+      assert.deepEqual([...a.accept].sort(), inPart(m[1]).sort(), where);
+      for (const l of geo.landskap) assert.equal(isRight(p, l.id), NAMES[l.part] === m[1], `${where}: ${l.id}`);
+      assert.deepEqual(Object.keys(p.reveal.map.classes).sort(), inPart(m[1]).sort(), where);
+    } else if ((m = p.ask.match(/^I vilken landsdel (?:ligger|rinner) (.+)\?$/))) {
+      const it = geo.byId.get(m[1]);
+      if (it) assert.deepEqual(it.kind === 'landskap' ? [NAMES[it.part]] : waterParts(m[1]), [p.solution], where);
+      else {
+        const marked = Object.keys(p.show.map.classes);
+        assert.equal(marked.length, 1, where);
+        assert.equal(NAMES[partOf(marked[0])], p.solution, where);
+      }
+    } else if ((m = p.ask.match(/^Vilket landskap ligger (inte )?i (.+)\?$/))) {
+      const home = inPart(m[2]);
+      if (m[1]) assert.ok(!home.includes(p.solution) && rest.every((o) => home.includes(o)), where);
+      else assert.ok(home.includes(p.solution) && rest.every((o) => !home.includes(o)), where);
+    } else if ((m = p.ask.match(/^Hur många landskap har (.+)\?$/))) {
+      assert.equal(p.solution, String(inPart(m[1]).length), where);
+    } else if (p.show?.kind === 'shape') {
+      assert.deepEqual([...p.show.ids].sort(), inPart(p.solution).sort(), where);
+    } else if ((m = p.ask.match(/^Vilket är (.+)s (\S+) landskap\?$/))) {
+      const at = (id) => edges[m[2]](geo.byId.get(id).box);
+      assert.ok(rest.every((o) => inPart(m[1]).includes(o)), where);
+      for (const o of inPart(m[1])) if (o !== p.solution) assert.ok(at(o) - at(p.solution) >= 10, `${where}: ${o}`);
+    } else if ((m = p.ask.match(/^Vilket landskap i (.+) gränsar till (.+)\?$/))) {
+      assert.ok(touches(p.solution, m[2]) && rest.every((o) => !touches(o, m[2])), where);
+      assert.ok(p.answer.options.every((o) => inPart(m[1]).includes(o)), where);
+    } else if ((m = p.ask.match(/^Tryck på de (två|tre) landskap i (.+) som gränsar till (.+)\.$/))) {
+      const edge = inPart(m[2]).filter((id) => touches(id, m[3]));
+      assert.deepEqual([...a.targets].sort(), edge.sort(), where);
+      assert.equal(edge.length, { två: 2, tre: 3 }[m[1]], where);
+      assert.deepEqual([...a.only].sort(), inPart(m[2]).sort(), where);
+      for (const id of [...inPart(m[2]), ...inPart(m[3])]) assert.ok(insideCrop(geo.byId.get(id), a.map.crop, 0.02), `${where}: ${id}`);
+    } else {
+      m = p.ask.match(/^Vilken (?:sjö|älv) (?:ligger i|rinner genom) både (.+) och (.+)\?$/);
+      assert.ok(m, where);
+      assert.deepEqual(waterParts(p.solution), [m[1], m[2]].sort(), where);
+      assert.ok(rest.every((o) => waterParts(o).length === 1), where);
+    }
+  }
+  assert.deepEqual([...kinds].sort(), ['choice', 'map', 'mapset', 'shape']);
+});
+
+// ---------- Orter ----------
+
+const NAMES = { G: 'Götaland', S: 'Svealand', N: 'Norrland' };
+const cityOf = (id) => CITIES.find((c) => c.id === id);
+const lakeKm = (c, lake) => (inRings(c.at, geo.byId.get(lake).rings) ? 0 : distToRings(c.at, geo.byId.get(lake).rings));
+
+test('orterna ligger i sitt landskap på kartan och vid sin sjö', () => {
+  assert.equal(new Set(CITIES.map((c) => c.id)).size, CITIES.length);
+  for (const c of CITIES) {
+    assert.ok(!names.includes(c.id) && [1, 2, 3].includes(c.l), c.id);
+    // Kusten är förenklad, så en hamnort kan hamna någon kilometer ut i vattnet.
+    const hit = geo.landskap.filter((l) => inRings(c.at, l.rings)).map((l) => l.id);
+    assert.ok(hit.length <= 1 && hit.every((id) => c.in.includes(id)), `${c.id} ligger i ${hit}`);
+    for (const id of c.in) assert.ok(hit.includes(id) || distToRings(c.at, geo.byId.get(id).rings) < 3, `${c.id} – ${id}`);
+    assert.equal(new Set(c.in.map((id) => geo.byId.get(id).part)).size, 1, c.id);
+    if (c.lake) assert.ok(lakeKm(c, c.lake) < 5, `${c.id} – ${c.lake}: ${lakeKm(c, c.lake)}`);
+    // En ort får inte ligga så nära en annan sjö att den lika gärna kunde höra dit.
+    for (const s of geo.lakes) if (s.id !== c.lake) assert.ok(!c.lake || lakeKm(c, s.id) > 15, `${c.id} – ${s.id}`);
+  }
+  // Alla landskap har minst en ort, och var tredje ort är lätt.
+  for (const l of geo.landskap) assert.ok(CITIES.some((c) => c.in.includes(l.id)), l.id);
+  assert.ok(CITIES.filter((c) => c.l === 1).length >= 20);
+});
+
+test('orter: det som frågan påstår stämmer med kartan', () => {
+  const kinds = new Set();
+  let m;
+  for (const p of many('orter', 1500)) {
+    const where = `nivå ${p.level}: ${p.ask} → ${p.solution}`;
+    const a = p.answer;
+    const rest = a.kind === 'choice' ? others(p) : [];
+    kinds.add(p.show?.kind ?? a.kind);
+    if ((m = p.ask.match(/^I vilket landskap ligger (.+?)\?( Tryck på landskapet\.)?$/))) {
+      assert.deepEqual(cityOf(m[1]).in, [p.solution], where);
+      assert.equal(a.kind, m[2] ? 'map' : 'choice', where);
+      if (m[2]) assert.deepEqual(p.reveal.map.pin, cityOf(m[1]).at, where);
+    } else if ((m = p.ask.match(/^I vilken landsdel ligger (.+)\?$/))) {
+      assert.deepEqual([...new Set(cityOf(m[1]).in.map((id) => NAMES[geo.byId.get(id).part]))], [p.solution], where);
+    } else if ((m = p.ask.match(/^Vid vilken sjö ligger (.+)\?$/))) {
+      assert.equal(cityOf(m[1]).lake, p.solution, where);
+      for (const o of rest) assert.ok(lakeKm(cityOf(m[1]), o) > 25, `${where}: ${o}`);
+    } else if ((m = p.ask.match(/^Vilken ort ligger vid (?!pricken)(.+)\?$/))) {
+      assert.equal(cityOf(p.solution).lake, m[1], where);
+      for (const o of rest) assert.ok(lakeKm(cityOf(o), m[1]) > 25, `${where}: ${o}`);
+    } else if ((m = p.ask.match(/^Tre av orterna ligger vid (.+)\. Vilken gör det inte\?$/))) {
+      assert.ok(rest.every((o) => cityOf(o).lake === m[1]) && lakeKm(cityOf(p.solution), m[1]) > 25, where);
+    } else if ((m = p.ask.match(/^Vilken ort ligger (?:i|på) (.+)\?$/))) {
+      assert.deepEqual(cityOf(p.solution).in, [m[1]], where);
+      assert.ok(rest.every((o) => cityOf(o).in.length === 1 && cityOf(o).in[0] !== m[1]), where);
+    } else if ((m = p.ask.match(/^Tre av orterna ligger (?:i|på) (.+)\. Vilken gör det inte\?$/))) {
+      assert.ok(rest.every((o) => cityOf(o).in.join() === m[1]), where);
+      assert.ok(cityOf(p.solution).in.length === 1 && cityOf(p.solution).in[0] !== m[1], where);
+    } else if ((m = p.ask.match(/^Vilken av orterna ligger längst (norrut|söderut)\?$/))) {
+      const sign = m[1] === 'norrut' ? 1 : -1;
+      for (const o of rest) assert.ok(sign * (cityOf(o).at[1] - cityOf(p.solution).at[1]) >= 60, `${where}: ${o}`);
+    } else if (/^Vilken ort ligger vid pricken\?$/.test(p.ask)) {
+      const c = cityOf(p.solution);
+      const [x, y, w, h] = p.show.map.crop;
+      assert.deepEqual(p.show.map.pin, c.at, where);
+      assert.ok(c.at[0] > x && c.at[0] < x + w && c.at[1] > y && c.at[1] < y + h, where);
+      // De andra orterna ligger tydligt någon annanstans.
+      for (const o of rest) assert.ok(Math.hypot(cityOf(o).at[0] - c.at[0], cityOf(o).at[1] - c.at[1]) >= 25, `${where}: ${o}`);
+    } else {
+      m = p.ask.match(/^Vilken prick är (.+)\?$/);
+      assert.ok(m, where);
+      const { pins, crop } = p.show.map;
+      assert.deepEqual(a.options, ['A', 'B', 'C', 'D'], where);
+      assert.deepEqual(pins.map((x) => x.text), a.options, where);
+      assert.deepEqual(pins[a.correct].at, cityOf(m[1]).at, where);
+      assert.ok(pins.every((x) => !x.cls), where);
+      assert.equal(p.reveal.shown.map.pins[a.correct].cls, 'right', where);
+      // Prickarna ligger i bild och täcker inte varandra.
+      for (const [i, q] of pins.entries()) {
+        assert.ok(q.at[0] > crop[0] && q.at[0] < crop[0] + crop[2] && q.at[1] > crop[1] && q.at[1] < crop[1] + crop[3], where);
+        for (const r of pins.slice(i + 1)) assert.ok(Math.hypot(q.at[0] - r.at[0], q.at[1] - r.at[1]) > Math.max(crop[2], crop[3]) * 0.12, where);
+      }
+    }
+  }
+  assert.deepEqual([...kinds].sort(), ['choice', 'map']);
 });
 
 // ---------- Kartlekarna ----------

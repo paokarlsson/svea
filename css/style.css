@@ -717,15 +717,6 @@ body[data-screen='klur-wrong'] {
   text-align: left;
 }
 
-.klur-rule {
-  padding: 6px 12px;
-  border: 2px dashed var(--ink);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.7);
-  font-size: 1rem;
-  line-height: 1.25;
-}
-
 .klur-word {
   max-width: 100%;
   padding: 10px 18px;
@@ -739,11 +730,6 @@ body[data-screen='klur-wrong'] {
   overflow-wrap: anywhere;
   transform: rotate(-2deg);
   animation: pop 0.3s ease-out;
-}
-
-.klur-word.small {
-  letter-spacing: 0.02em;
-  word-spacing: 0.25em;
 }
 
 /* Galna frågor: upp och ner, spegelvänt eller skakigt. */
@@ -975,12 +961,26 @@ body[data-screen='klur-wrong'] {
   fill: #2a2a2a;
 }
 
+/* mark: det som frågan pekar ut på kartan man tittar på. */
+.kmap .ls.mark {
+  fill: var(--coral);
+  stroke-width: 3px;
+}
+
 .kmap .lk.sel {
   fill: var(--coral);
   stroke-width: 3px;
 }
 
-.kmap .rv.sel {
+/* Kanten i samma färg, så att även en liten sjö syns som en röd fläck. */
+.kmap .lk.mark {
+  fill: var(--coral);
+  stroke: var(--coral);
+  stroke-width: 4px;
+}
+
+.kmap .rv.sel,
+.kmap .rv.mark {
   stroke: var(--coral);
   stroke-width: 7px;
 }
@@ -1025,6 +1025,16 @@ body[data-screen='klur-wrong'] {
   fill: var(--coral);
   stroke: var(--ink);
   stroke-width: 2.5px;
+}
+
+.kmap .pin-dot.right {
+  fill: var(--mint);
+}
+
+.kmap .pin-lbl {
+  font-family: var(--display);
+  fill: var(--ink);
+  pointer-events: none;
 }
 
 .kmap .trail {
