@@ -57,10 +57,17 @@ function loadPlayers() {
   return [newPlayer(), newPlayer()];
 }
 
-// Från början är alla sorter ikryssade.
+// Från början är alla sorter ikryssade. Valet sparas som { on, known }, så att
+// sorter som har kommit till sedan dess också är ikryssade. Förr sparades
+// bara listan, och då fanns inte sorterna i ADDED.
+const ADDED = ['vatten', 'landsdelar'];
+
 function loadCategories() {
   const saved = read(CATEGORY_KEY);
-  const valid = Array.isArray(saved) ? TYPE_IDS.filter((id) => saved.includes(id)) : [];
+  const on = Array.isArray(saved) ? saved : saved?.on;
+  if (!Array.isArray(on)) return [...TYPE_IDS];
+  const known = Array.isArray(saved) ? TYPE_IDS.filter((id) => !ADDED.includes(id)) : (saved.known ?? []);
+  const valid = TYPE_IDS.filter((id) => on.includes(id) || !known.includes(id));
   return valid.length ? valid : [...TYPE_IDS];
 }
 
@@ -383,7 +390,7 @@ export function createPassa({ app, getGeo, getWorld, audio, flash, startConfetti
       return;
     }
     write(PLAYERS_KEY, setupPlayers);
-    write(CATEGORY_KEY, setupCategories);
+    write(CATEGORY_KEY, { on: setupCategories, known: TYPE_IDS });
     renderSetup();
     if (t.classList.contains('add')) app.querySelectorAll('.alias')[setupPlayers.length - 1].focus();
   }

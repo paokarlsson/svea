@@ -102,12 +102,15 @@ test('färre alternativ: rätt svar är kvar och ordningen behålls', () => {
         assert.equal(p, full);
         continue;
       }
+      // Landsdelarna har bara tre alternativ från början. Då tas inget bort.
+      const before = full.answer.options.length;
+      assert.ok(before === 4 || (type === 'landsdelar' && before === 3), type);
       assert.equal(a.options.length, 3);
       assert.deepEqual(a.options[a.correct], full.answer.options[full.answer.correct]);
       assert.ok(isRight(p, a.correct) && !isRight(p, (a.correct + 1) % 3));
       const at = a.options.map((o) => full.answer.options.indexOf(o));
       assert.deepEqual(at, [...at].sort((x, y) => x - y), 'samma ordning som förut');
-      assert.equal(full.answer.options.length, 4, 'originalet är orört');
+      assert.equal(full.answer.options.length, before, 'originalet är orört');
     }
   }
 });
@@ -120,7 +123,10 @@ test('kluringen följer nivån för den som håller mobilen', () => {
     assert.equal(level, game.player().level);
     assert.equal(puzzle.level, puzzleLevel(level, game.difficulty()));
     const a = puzzle.answer;
-    if (a.kind === 'choice' || a.kind === 'shapes') assert.equal(a.options.length, LEVELS[level].options);
+    if (a.kind === 'choice' || a.kind === 'shapes') {
+      const three = puzzle.type === 'landsdelar' && a.options.includes('Norrland');
+      assert.equal(a.options.length, three ? 3 : LEVELS[level].options);
+    }
     assert.equal(answerCorrectly(game), 'correct');
     game.ready();
   }
@@ -336,18 +342,18 @@ test('rundan varar så länge reglerna säger och blir kortare, men aldrig för 
 });
 
 test('den som sprängs väljer högst två av matchens sorter till nästa runda', () => {
-  const picked = ['gator', 'kod', 'skuggan', 'zoomen'];
+  const picked = ['gator', 'vatten', 'skuggan', 'zoomen'];
   const { game, advance } = setup(trio, { rules: { frikortChance: 0 }, categories: picked });
   game.startRound();
   advance(RULES.fuseMaxMs);
   const loser = game.explosion.loser;
   assert.equal(game.chooser, loser);
   game.nextRound();
-  game.chooseCategories(['kod', 'udda', 'zoomen', 'gator']);
-  assert.deepEqual(game.roundCategories, ['kod', 'zoomen'], 'bara matchens sorter, högst två');
+  game.chooseCategories(['vatten', 'udda', 'zoomen', 'gator']);
+  assert.deepEqual(game.roundCategories, ['vatten', 'zoomen'], 'bara matchens sorter, högst två');
   game.startRound();
   for (let i = 0; i < 12; i++) {
-    assert.ok(['kod', 'zoomen'].includes(game.current.puzzle.type));
+    assert.ok(['vatten', 'zoomen'].includes(game.current.puzzle.type));
     answerCorrectly(game);
     game.ready();
   }
@@ -355,7 +361,7 @@ test('den som sprängs väljer högst två av matchens sorter till nästa runda'
   game.nextRound();
   game.chooseCategories([]);
   assert.deepEqual(game.roundCategories, picked, 'ingen vald: alla matchens sorter blandas');
-  game.chooseCategories(['kod']);
+  game.chooseCategories(['vatten']);
   game.newMatch();
   assert.deepEqual(game.roundCategories, picked, 'revansch börjar med alla matchens sorter');
 });

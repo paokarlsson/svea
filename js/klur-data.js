@@ -13,13 +13,14 @@ export const TYPES = [
   { id: 'sen', title: 'Vad kommer sen?', color: '#b5e86b' },
   { id: 'udda', title: 'Udda fågeln', color: '#ff9ecd' },
   { id: 'flatan', title: 'Flätan', color: 'var(--sun)' },
-  { id: 'kod', title: 'Hemlig kod', color: 'var(--mint)' },
-  { id: 'rakna', title: 'Bokstavsjakten', soft: 'Bokstavs\u00ADjakten', color: 'var(--lilac)' },
-  { id: 'detektiven', title: 'Detektiven', soft: 'Detek\u00ADtiven', color: 'var(--coral)' },
-  { id: 'skuggan', title: 'Skuggan', color: '#9fe3ff' },
-  { id: 'galna', title: 'Galna kartan', color: '#ffa94d' },
-  { id: 'felkartan', title: 'Felkartan', color: '#b5e86b' },
-  { id: 'zoomen', title: 'Zoomen', color: '#ff9ecd' },
+  { id: 'rakna', title: 'Bokstavsjakten', soft: 'Bokstavs\u00ADjakten', color: 'var(--mint)' },
+  { id: 'detektiven', title: 'Detektiven', soft: 'Detek\u00ADtiven', color: 'var(--lilac)' },
+  { id: 'vatten', title: 'Sjöar och älvar', color: 'var(--coral)' },
+  { id: 'landsdelar', title: 'Landsdelar', soft: 'Lands\u00ADdelar', color: '#9fe3ff' },
+  { id: 'skuggan', title: 'Skuggan', color: '#ffa94d' },
+  { id: 'galna', title: 'Galna kartan', color: '#b5e86b' },
+  { id: 'felkartan', title: 'Felkartan', color: '#ff9ecd' },
+  { id: 'zoomen', title: 'Zoomen', color: 'var(--sun)' },
 ];
 
 export const PART_NAMES = { G: 'Götaland', S: 'Svealand', N: 'Norrland' };
@@ -164,17 +165,24 @@ export const GOMDA = [
 // Mönster med bokstäver och ord. items visas på rad, a är nästa.
 export const MONSTER = [
   { l: 1, items: ['Z', 'Y', 'X', 'W'], a: 'V', w: ['U', 'T', 'Å'], e: 'Alfabetet baklänges från Z.' },
+  { l: 1, items: ['MÅN', 'TIS', 'ONS', 'TORS'], a: 'FRE', w: ['LÖR', 'SÖN', 'MÅN'], e: 'Veckans dagar i ordning.' },
+  { l: 1, items: ['VÅR', 'SOMMAR', 'HÖST'], a: 'VINTER', w: ['VÅR', 'JUL', 'KVÄLL'], e: 'Årstiderna i ordning.' },
+  { l: 1, items: ['A', 'A', 'B', 'B', 'C'], a: 'C', w: ['D', 'A', 'B'], e: 'Varje bokstav kommer två gånger.' },
+  { l: 1, items: ['MORGON', 'MIDDAG', 'KVÄLL'], a: 'NATT', w: ['MORGON', 'LUNCH', 'DAG'], e: 'Dygnet i ordning.' },
   { l: 2, items: ['A', 'C', 'E', 'G'], a: 'I', w: ['H', 'J', 'K'], e: 'Varannan bokstav i alfabetet.' },
   { l: 2, items: ['Ö', 'Ä', 'Å', 'Z'], a: 'Y', w: ['X', 'A', 'V'], e: 'Alfabetet baklänges från Ö.' },
   { l: 2, items: ['AB', 'BC', 'CD', 'DE'], a: 'EF', w: ['EG', 'FG', 'DF'], e: 'Två bokstäver i taget, ett steg framåt varje gång.' },
   { l: 2, items: ['M', 'T', 'O', 'T', 'F', 'L'], a: 'S', w: ['M', 'V', 'D'], e: 'Veckans dagar: måndag, tisdag, onsdag … söndag.' },
+  { l: 2, items: ['NORR', 'ÖST', 'SYD'], a: 'VÄST', w: ['NORR', 'UPP', 'HÖGER'], e: 'Väderstrecken medsols runt kompassen.' },
+  { l: 2, items: ['JAN', 'FEB', 'MAR', 'APR'], a: 'MAJ', w: ['JUN', 'JUL', 'DEC'], e: 'Årets månader i ordning.' },
   { l: 3, items: ['V', 'S', 'H'], a: 'V', w: ['S', 'H', 'J'], e: 'Årstiderna: vår, sommar, höst, vinter.' },
   { l: 3, items: ['J', 'F', 'M', 'A', 'M', 'J'], a: 'J', w: ['A', 'S', 'M'], e: 'Månaderna: januari, februari … juni, juli.' },
   { l: 3, items: ['RÖD', 'ORANGE', 'GUL', 'GRÖN'], a: 'BLÅ', w: ['ROSA', 'SVART', 'VIT'], e: 'Regnbågens färger i ordning.' },
   { l: 4, items: ['E', 'T', 'T', 'F', 'F', 'S', 'S'], a: 'Å', w: ['N', 'S', 'T'], e: 'Ett, två, tre, fyra, fem, sex, sju, åtta.' },
   { l: 4, items: ['A', 'B', 'D', 'G', 'K'], a: 'P', w: ['O', 'N', 'Q'], e: 'Hoppen växer: 1, 2, 3, 4 och sedan 5 steg.' },
   { l: 4, items: ['T', 'F', 'S', 'Å'], a: 'T', w: ['N', 'E', 'D'], e: 'Jämna tal: två, fyra, sex, åtta, tio.' },
-  { l: 5, items: ['3', '3', '3', '4', '3', '3', '3'], a: '4', w: ['3', '5', '2'], e: 'Antal bokstäver i ett, två, tre, fyra, fem, sex, sju och åtta.' },
+  { l: 5, items: ['N', 'Å', 'S', 'S', 'F', 'F', 'T'], a: 'T', w: ['E', 'N', 'F'], e: 'Nedräkning: nio, åtta, sju, sex, fem, fyra, tre, två.' },
+  { l: 5, items: ['Ö', 'B', 'Ä', 'D', 'Å'], a: 'F', w: ['E', 'Z', 'G'], e: 'Två mönster i ett: Ö, Ä, Å bakifrån och B, D, F framifrån.' },
 ];
 
 // Glada tillrop.

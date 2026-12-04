@@ -3,17 +3,16 @@
 //
 // En uppgift:
 //   ask       frågan
-//   rule      liten hjälptext under frågan (t.ex. nyckeln till koden)
-//   show      det man tittar på: ord, text, delar, följd, skugga …
+//   show      det man tittar på: ord, text, delar, följd, skugga, karta …
 //   answer    hur man svarar: choice, tiles, shapes, map eller mapset
 //   solution  rätt svar som text
 //   explain   förklaringen efteråt
-//   reveal    extra att visa efteråt (karta, markerad mening …)
+//   reveal    extra att visa efteråt (karta, markerad mening …). shown byter
+//             ut det man tittade på mot ett facit, till exempel kartan med namn.
 import { randInt, pick, shuffle } from './random.js';
 import { GATOR, ORDMATTE, GOMDA, MONSTER, INLAND, PART_NAMES, TYPES } from './klur-data.js';
-import { inRings, distToRings, insideCrop, partCrop } from './klur-map.js';
+import { inRings, distToRings, insideCrop, partCrop, cropFor, areaOf } from './klur-map.js';
 
-const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ';
 const VOWELS = 'AEIOUYÅÄÖ';
 
 export const up = (s) => s.toLocaleUpperCase('sv');
@@ -64,7 +63,34 @@ export function buildWorld(geo) {
     }
     for (const id of it.kind === 'river' ? it.through : it.in) w.water.get(id).maybe.add(it.id);
   }
+  // Landsdelarna: vilka landskap som hör dit, och vilka landsdelar ett vatten rör vid.
+  w.parts = Object.fromEntries(PARTS.map((p) => [p, w.landskap.filter((id) => info.get(id).part === p)]));
+  for (const it of [...geo.rivers, ...geo.lakes]) {
+    const o = info.get(it.id);
+    o.parts = [...new Set((it.kind === 'river' ? it.through : it.in).map((id) => info.get(id).part))];
+    o.num = it.num;
+    if (it.kind === 'lake') o.area = areaOf(it.rings);
+    else Object.assign(o, mouthOf(it));
+  }
+  // Tre utsnitt där älvar och sjöar blir stora nog att se och trycka på.
+  w.regions = WATER_REGIONS.map((ids) => ({ ids, crop: cropFor(geo, ids) }));
+  for (const r of w.regions) for (const id of r.ids) info.get(id).region = r;
   return w;
+}
+
+const PARTS = ['G', 'S', 'N'];
+
+const WATER_REGIONS = [
+  ['Torne älv', 'Kalix älv', 'Lule älv', 'Pite älv', 'Skellefte älv', 'Vindelälven', 'Ume älv', 'Torneträsk', 'Stora Lulevatten', 'Hornavan'],
+  ['Ångermanälven', 'Indalsälven', 'Ljungan', 'Ljusnan', 'Storsjön'],
+  ['Dalälven', 'Klarälven', 'Göta älv', 'Siljan', 'Mälaren', 'Hjälmaren', 'Vänern', 'Vättern'],
+];
+
+// "Bottenviken vid Haparanda" → vattnet älven rinner ut i och orten där det sker.
+// named: orten har fått namn efter älven, som Luleå efter Lule älv.
+function mouthOf(river) {
+  const [, sea, at, town] = river.mouth.match(/^(.+?) (vid|söder om) (.+)$/);
+  return { mouth: river.mouth, sea, town: at === 'vid' ? town : null, named: at === 'vid' && town.startsWith(river.id.slice(0, 3)) };
 }
 
 // Ligger punkten i landskapet, eller högst 3 km utanför?
@@ -131,6 +157,14 @@ function fromList(rng, list, level, seen, keyOf) {
   );
   seen.add(keyOf(e));
   return e;
+}
+
+function numberOptions(rng, a, spread = [1, 2, 3, 4]) {
+  const wrong = new Set();
+  for (const d of shuffle(rng, spread.flatMap((x) => [x, -x]))) {
+    if (a + d > 0 && wrong.size < 3) wrong.add(String(a + d));
+  }
+  return [...wrong];
 }
 
 // Svarsalternativ med tal, i storleksordning.
@@ -238,32 +272,6 @@ function flatan(w, rng, level) {
   };
 }
 
-function kod(w, rng, level) {
-  const id = pick(rng, maxLen(w, [0, 6, 7, 8, 8, 8][level]));
-  const me = w.info.get(id);
-  const map = (fn, sep = '') =>
-    [...up(id)]
-      .map((c) => (ALPHA.includes(c) ? fn(ALPHA.indexOf(c)) : sep ? '/' : ' '))
-      .join(sep);
-  const shift = (k) => map((i) => ALPHA[(i + k + 29) % 29]);
-  const [text, rule] = [
-    null,
-    [shift(1), 'Varje bokstav har bytts mot nästa i alfabetet. A har blivit B.'],
-    [shift(-1), 'Varje bokstav har bytts mot den före i alfabetet. B har blivit A.'],
-    [shift(2), 'Varje bokstav har hoppat två steg framåt i alfabetet. A har blivit C.'],
-    [map((i) => String(i + 1), ' '), 'A = 1, B = 2, C = 3 och så vidare till Ö = 29.'],
-    [map((i) => ALPHA[28 - i]), 'Alfabetet är bak och fram. A har blivit Ö, B har blivit Ä.'],
-  ][level];
-  return {
-    ask: `Knäck koden. ${WHICH[me.kind]} är det?`,
-    rule,
-    show: { kind: 'word', text, small: level === 4 },
-    answer: choice(rng, id, lookalikes(rng, w, id)),
-    solution: id,
-    explain: `${text} betyder ${up(id)}.`,
-  };
-}
-
 // Var i meningen gömmer sig namnet? Ger [start, slut) i meningens tecken.
 export function hiddenSpan(sentence, name) {
   const idx = [];
@@ -320,61 +328,8 @@ function gator(w, rng, level, seen) {
 
 // ---------- Mönster ----------
 
-function numberOptions(rng, a, spread = [1, 2, 3, 4]) {
-  const wrong = new Set();
-  for (const d of shuffle(rng, spread.flatMap((x) => [x, -x]))) {
-    if (a + d > 0 && wrong.size < 3) wrong.add(String(a + d));
-  }
-  return [...wrong];
-}
-
-function numberSeq(rng, level) {
-  const run = (n, start, next) => {
-    const out = [start];
-    while (out.length < n) out.push(next(out[out.length - 1], out.length, out));
-    return out;
-  };
-  const kinds = {
-    1: () => {
-      const k = randInt(rng, 2, 5);
-      return [run(5, randInt(rng, 1, 9), (x) => x + k), `Plus ${k} varje gång.`];
-    },
-    2: () => {
-      if (rng() < 0.5) {
-        const k = randInt(rng, 3, 7);
-        return [run(5, randInt(rng, 40, 60), (x) => x - k), `Minus ${k} varje gång.`];
-      }
-      return [run(5, randInt(rng, 1, 3), (x) => x * 2), 'Dubbelt så mycket varje gång.'];
-    },
-    3: () => {
-      if (rng() < 0.5) return [run(6, randInt(rng, 1, 5), (x, i) => x + i), 'Hoppen växer: plus 1, plus 2, plus 3 …'];
-      const a = randInt(rng, 1, 3);
-      const b = randInt(rng, 5, 9);
-      return [run(7, randInt(rng, 1, 5), (x, i) => x + (i % 2 ? a : b)), `Varannan gång plus ${a}, varannan gång plus ${b}.`];
-    },
-    4: () => {
-      const r = rng();
-      if (r < 0.34) return [run(6, 1, (x, i) => (i + 1) * (i + 1)), '1 × 1, 2 × 2, 3 × 3 och så vidare.'];
-      if (r < 0.67) return [run(7, 1, (x, i, all) => (i < 2 ? 1 : all[i - 1] + all[i - 2])), 'Lägg ihop de två talen före.'];
-      return [run(5, randInt(rng, 1, 2), (x) => x * 3), 'Tre gånger så mycket varje gång.'];
-    },
-    5: () => {
-      const r = rng();
-      if (r < 0.34) return [[2, 3, 5, 7, 11, 13, 17], 'Primtal: tal som bara går att dela med 1 och sig självt.'];
-      if (r < 0.67) return [run(6, 1, (x) => x * 2 + 1), 'Dubbla och lägg till 1.'];
-      const k = randInt(rng, 2, 9) * 10;
-      return [[1, k, 2, k * 2, 3, k * 3, 4], `Två mönster i ett: 1, 2, 3 … och ${k}, ${k * 2}, ${k * 3} …`];
-    },
-  };
-  const [all, e] = kinds[level]();
-  const a = all[all.length - 1];
-  const step = Math.max(1, Math.abs(a - all[all.length - 2]));
-  const spread = step > 6 ? [1, 2, step, 10] : [1, 2, 3, 4];
-  return { items: all.slice(0, -1).map(String), a: String(a), w: numberOptions(rng, a, spread), e };
-}
-
 function sen(w, rng, level, seen) {
-  const makers = [() => numberSeq(rng, level), () => fromList(rng, MONSTER, level, seen, (x) => 'sen:' + x.items.join(''))];
+  const makers = [() => fromList(rng, MONSTER, level, seen, (x) => 'sen:' + x.items.join(''))];
   let ask = 'Vad kommer sen?';
   if (level >= 2) {
     // Älvarna eller sjöarna i tur och ordning norrifrån.
@@ -800,16 +755,455 @@ function zoomen(w, rng, level) {
   };
 }
 
+// ---------- Sjöar och älvar ----------
+
+// Textstorlek för kartan man tittar på, som är en kvadrat på runt 280 bildpunkter.
+const showSize = ([, , w, h], px) => (px * Math.max(w, h)) / 280;
+// Kartan i facit är ungefär hälften så stor som den man trycker på.
+const facitSize = (crop) => textSize(crop, 30);
+
+const listing = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} och ${a[a.length - 1]}` : a[0]);
+
+// De n i listan som ligger närmast i ordningen från norr till söder.
+function nearest(w, id, pool, n = 3) {
+  const gap = (x) => Math.abs(w.info.get(x).num - w.info.get(id).num);
+  return pool
+    .filter((x) => x !== id)
+    .sort((p, q) => gap(p) - gap(q))
+    .slice(0, n);
+}
+
+function vatten(w, rng, level) {
+  const I = (id) => w.info.get(id);
+  const item = (id) => w.geo.byId.get(id);
+  const lakes = level === 1 ? BIG_LAKES : w.lakes;
+  const pool = (kind) => (kind === 'lake' ? w.lakes : w.rivers);
+  const wet = (land, id) => w.water.get(land).maybe.has(id);
+  const riversIn = (land) => w.rivers.filter((x) => w.water.get(land).sure.has(x));
+  const here = (id) => `Här ${I(id).kind === 'river' ? 'rinner' : 'ligger'} ${id}.`;
+  const some = (list, n = 3) => shuffle(rng, list).slice(0, n);
+
+  // Kartan med en älv eller sjö markerad. Landskapen är vita, så att det röda syns.
+  const marked = (kind) => () => {
+    const id = pick(rng, kind === 'lake' ? lakes : w.rivers);
+    const wrong = level >= 4 ? nearest(w, id, pool(kind)) : some(pool(kind).filter((x) => x !== id));
+    const map = { crop: I(id).region.crop, plain: true };
+    return {
+      ask: `${WHICH[kind]} är markerad på kartan?`,
+      show: { kind: 'map', map: { ...map, classes: { [id]: 'mark' } } },
+      answer: choice(rng, id, wrong),
+      solution: id,
+      explain: here(id),
+      reveal: { shown: { kind: 'map', map: { ...map, classes: { [id]: 'right' }, labels: [label(w, id)], fontSize: showSize(map.crop, 17) } } },
+    };
+  };
+
+  // Tryck på rätt älv eller sjö. Sjöarna i norr ligger glest, så där visas hela Norrland.
+  const tap = (kind) => () => {
+    const id = pick(rng, kind === 'lake' ? lakes : w.rivers);
+    const crop = kind === 'lake' && I(id).region !== w.regions[2] ? partCrop(w.geo, 'N') : I(id).region.crop;
+    return {
+      ask: kind === 'lake' ? `Var ligger ${id}? Tryck på sjön.` : `Var rinner ${id}? Tryck på älven.`,
+      show: null,
+      answer: { kind: 'map', pick: kind, target: id, map: { crop, plain: level === 5 } },
+      solution: id,
+      explain: here(id),
+      reveal: { map: { crop, classes: { [id]: 'right' }, labels: [label(w, id)], fontSize: facitSize(crop) } },
+    };
+  };
+
+  // Störst eller minst av fyra sjöar. Bara när skillnaden är tydlig.
+  const size = () => {
+    const small = level >= 3 && rng() < 0.4;
+    const four = some(lakes, 4).sort((p, q) => (small ? 1 : -1) * (I(p).area - I(q).area));
+    const [a, b] = four.map((x) => I(x).area);
+    if (Math.max(a, b) < Math.min(a, b) * 1.25) return null;
+    const id = four[0];
+    const fact = { Vänern: 'Vänern är Sveriges största sjö.', Vättern: 'Vättern är näst störst i Sverige, efter Vänern.' }[small ? '' : id];
+    return {
+      ask: `Vilken av sjöarna är ${small ? 'minst' : 'störst'}?`,
+      show: null,
+      answer: choice(rng, id, four.slice(1)),
+      solution: id,
+      explain: fact ?? `${id} är ${small ? 'minst' : 'störst'} av de fyra.`,
+    };
+  };
+
+  // Landskap som inte rör vid vattnet, helst sådana som ligger nära.
+  const dryLands = (id, lands) => {
+    const nb = lands.flatMap((x) => I(x).neighbors);
+    return [...new Set([...shuffle(rng, nb), ...shuffle(rng, w.landskap)])].filter((x) => !wet(x, id));
+  };
+
+  const lakeIn = () => {
+    const id = pick(rng, w.lakes.filter((x) => item(x).in.length === 1));
+    const [land] = item(id).in;
+    return {
+      ask: `I vilket landskap ligger ${id}?`,
+      show: null,
+      answer: choice(rng, land, dryLands(id, [land]).slice(0, 3)),
+      solution: land,
+      explain: `${id} ligger i ${land}.`,
+    };
+  };
+
+  const lakeNot = () => {
+    const id = pick(rng, w.lakes.filter((x) => item(x).in.length >= 3));
+    const odd = dryLands(id, item(id).in)[0];
+    return {
+      ask: `Tre av landskapen når fram till ${id}. Vilket gör det inte?`,
+      show: null,
+      answer: choice(rng, odd, some(item(id).in)),
+      solution: odd,
+      explain: `${id} ligger i ${listing(item(id).in)}.`,
+    };
+  };
+
+  const riverIn = () => {
+    const id = pick(rng, w.rivers);
+    const land = pick(rng, item(id).through);
+    const flows = `${id} rinner genom ${listing(item(id).through)}.`;
+    if (rng() < 0.5) {
+      return {
+        ask: `Genom vilket landskap rinner ${id}?`,
+        show: null,
+        answer: choice(rng, land, dryLands(id, item(id).through).slice(0, 3)),
+        solution: land,
+        explain: flows,
+      };
+    }
+    const dry = w.rivers.filter((x) => !wet(land, x));
+    return {
+      ask: `Vilken älv rinner genom ${land}?`,
+      show: null,
+      answer: choice(rng, id, level >= 4 ? nearest(w, id, dry) : some(dry)),
+      solution: id,
+      explain: flows,
+    };
+  };
+
+  const riverNot = () => {
+    const land = pick(rng, w.landskap.filter((x) => riversIn(x).length >= 3));
+    const rest = some(riversIn(land));
+    const odd = pick(rng, nearest(w, rest[0], w.rivers.filter((x) => !wet(land, x))));
+    return {
+      ask: `Tre av älvarna rinner genom ${land}. Vilken gör det inte?`,
+      show: null,
+      answer: choice(rng, odd, rest),
+      solution: odd,
+      explain: `${odd} rinner genom ${listing(item(odd).through)}.`,
+    };
+  };
+
+  // Orten har namn efter älven, så svaret går att klura ut.
+  const mouthName = () => {
+    const id = pick(rng, w.rivers.filter((x) => I(x).named));
+    return {
+      ask: `Vilken älv rinner ut vid ${I(id).town}?`,
+      show: null,
+      answer: choice(rng, id, lookalikes(rng, w, id, { pool: w.rivers })),
+      solution: id,
+      explain: `${id} rinner ut i ${I(id).mouth}.`,
+    };
+  };
+
+  const mouthSea = () => {
+    const id = pick(rng, w.rivers);
+    const seas = [...new Set(w.rivers.map((x) => I(x).sea))].filter((x) => x !== I(id).sea && x !== id);
+    return {
+      ask: `Var rinner ${id} ut?`,
+      show: null,
+      answer: choice(rng, I(id).sea, some(seas)),
+      solution: I(id).sea,
+      explain: `${id} rinner ut i ${I(id).mouth}.`,
+    };
+  };
+
+  const mouthTown = () => {
+    const hard = w.rivers.filter((x) => I(x).town && !I(x).named);
+    const id = pick(rng, hard);
+    return {
+      ask: `Vid vilken ort rinner ${id} ut?`,
+      show: null,
+      answer: choice(rng, I(id).town, some(hard.filter((x) => x !== id)).map((x) => I(x).town)),
+      solution: I(id).town,
+      explain: `${id} rinner ut i ${I(id).mouth}.`,
+    };
+  };
+
+  // Älvarna är numrerade från norr till söder efter var de rinner ut. Två
+  // grannar i den ordningen mynnar för nära varandra för att skilja åt.
+  const order = () => {
+    const north = rng() < 0.5;
+    const four = some(w.rivers.filter((x) => I(x).sea !== 'Ume älv'), 4).sort((p, q) => (north ? 1 : -1) * (I(p).num - I(q).num));
+    if (Math.abs(I(four[0]).num - I(four[1]).num) < 2) return null;
+    const id = four[0];
+    return {
+      ask: `Vilken av älvarna rinner ut längst ${north ? 'norrut' : 'söderut'}?`,
+      show: null,
+      answer: choice(rng, id, four.slice(1)),
+      solution: id,
+      explain: `${id} rinner ut i ${I(id).mouth}, längst ${north ? 'norrut' : 'söderut'} av de fyra.`,
+    };
+  };
+
+  const shape = () => {
+    const id = pick(rng, w.lakes);
+    const rot = level >= 4 ? pick(rng, [90, 180, 270]) : 0;
+    const flip = level === 5;
+    return {
+      ask: flip ? 'Sjön är både vriden och spegelvänd. Vilken är det?' : rot ? 'Sjön har snurrat. Vilken är det?' : 'Vilken sjö har den här formen?',
+      show: { kind: 'shape', id, rot, flip },
+      answer: choice(rng, id, some(w.lakes.filter((x) => x !== id))),
+      solution: id,
+      explain: rot ? `Så här ser ${id} ut på rätt håll.` : `Det var ${id}.`,
+      reveal: rot ? { shape: id } : undefined,
+    };
+  };
+
+  const byLevel = [
+    null,
+    [marked('lake'), tap('lake'), size, mouthName],
+    [marked('lake'), marked('river'), tap('lake'), size, mouthName, lakeIn],
+    [marked('river'), tap('lake'), tap('river'), lakeIn, riverIn, mouthSea, order, shape],
+    [marked('river'), tap('river'), lakeNot, riverIn, mouthSea, mouthTown, order, shape],
+    [marked('river'), tap('river'), lakeNot, riverNot, mouthTown, order, shape],
+  ][level];
+  for (let tries = 0; tries < 200; tries++) {
+    const p = pick(rng, byLevel)();
+    if (p) return p;
+  }
+  throw new Error('vatten: hittade ingen uppgift');
+}
+
+// ---------- Landsdelar ----------
+
+const PART_FILL = { G: '#ffd23f', S: '#7fe3bd', N: '#c3adff' };
+const GREY = '#eeeeee';
+const COMPASS = [
+  ['nordligaste', 'norrut', (box) => box[1]],
+  ['sydligaste', 'söderut', (box) => -box[3]],
+  ['västligaste', 'västerut', (box) => box[0]],
+  ['östligaste', 'österut', (box) => -box[2]],
+];
+
+// Landsdelarna har bara tre svar, så de står alltid i samma ordning.
+const partChoice = (part) => ({ kind: 'choice', options: PARTS.map((p) => PART_NAMES[p]), correct: PARTS.indexOf(part) });
+
+function landsdelar(w, rng, level) {
+  const I = (id) => w.info.get(id);
+  const N = PART_NAMES;
+  const part = pick(rng, PARTS);
+  const mine = w.parts[part];
+  const some = (list, n = 3) => shuffle(rng, list).slice(0, n);
+  const flat = { rivers: false, lakes: false };
+  const paint = (ids, color) => Object.fromEntries(ids.map((id) => [id, color]));
+  const touches = (id, p) => I(id).neighbors.some((x) => I(x).part === p);
+  // Landskap utanför landsdelen. På de svårare nivåerna helst de som ligger intill.
+  const outside = (p) => {
+    const all = shuffle(rng, w.landskap.filter((x) => I(x).part !== p));
+    return level >= 3 ? [...all.filter((x) => touches(x, p)), ...all.filter((x) => !touches(x, p))] : all;
+  };
+  const partLabel = (p) => {
+    const [x, y, cw, ch] = partCrop(w.geo, p);
+    return { text: N[p], at: [x + cw / 2, y + ch / 2] };
+  };
+  // Facit: landsdelen färgad på Sverigekartan, med namnet utsatt.
+  const facit = (p, more = {}) => ({
+    kind: 'map',
+    map: { ...flat, plain: true, fills: paint(w.parts[p], PART_FILL[p]), labels: [partLabel(p)], fontSize: showSize(w.geo.view, 20), ...more },
+  });
+
+  const coloured = () => ({
+    ask: 'Vilken landsdel är färgad på kartan?',
+    show: { kind: 'map', map: { ...flat, plain: true, fills: paint(mine, PART_FILL.G) } },
+    answer: partChoice(part),
+    solution: N[part],
+    explain: `Det färgade är ${N[part]}.`,
+    reveal: { shown: facit(part) },
+  });
+
+  // Vilket landskap som helst i landsdelen är rätt.
+  const tapPart = () => ({
+    ask: `Tryck på ett landskap i ${N[part]}.`,
+    show: null,
+    answer: {
+      kind: 'map',
+      pick: 'landskap',
+      target: mine[0],
+      accept: mine,
+      map: { ...flat, plain: level >= 3, fills: level === 1 ? Object.assign({}, ...PARTS.map((p) => paint(w.parts[p], PART_FILL[p]))) : {} },
+    },
+    solution: N[part],
+    explain: `Här ligger ${N[part]}.`,
+    reveal: { map: { ...flat, plain: true, classes: paint(mine, 'right'), labels: [partLabel(part)], fontSize: facitSize(w.geo.view) } },
+  });
+
+  const whichPart = () => {
+    const id = pick(rng, mine);
+    return {
+      ask: `I vilken landsdel ligger ${id}?`,
+      show: null,
+      answer: partChoice(part),
+      solution: N[part],
+      explain: `${id} ligger i ${N[part]}.`,
+    };
+  };
+
+  const markedPart = () => {
+    const id = pick(rng, mine);
+    return {
+      ask: 'I vilken landsdel ligger det markerade landskapet?',
+      show: { kind: 'map', map: { ...flat, plain: true, classes: { [id]: 'mark' } } },
+      answer: partChoice(part),
+      solution: N[part],
+      explain: `Det är ${id}, som ligger i ${N[part]}.`,
+      reveal: { shown: facit(part, { classes: { [id]: 'right' } }) },
+    };
+  };
+
+  const inPart = () => {
+    const id = pick(rng, mine);
+    return {
+      ask: `Vilket landskap ligger i ${N[part]}?`,
+      show: null,
+      answer: choice(rng, id, outside(part).slice(0, 3)),
+      solution: id,
+      explain: `${id} ligger i ${N[part]}.`,
+    };
+  };
+
+  const notInPart = () => {
+    const [odd] = outside(part);
+    return {
+      ask: `Vilket landskap ligger inte i ${N[part]}?`,
+      show: null,
+      answer: choice(rng, odd, some(mine)),
+      solution: odd,
+      explain: `${odd} ligger i ${N[I(odd).part]}.`,
+    };
+  };
+
+  const count = () => ({
+    ask: `Hur många landskap har ${N[part]}?`,
+    show: null,
+    answer: numChoice(rng, mine.length, [1, 2, 3]),
+    solution: String(mine.length),
+    explain: `${N[part]} har ${mine.length} landskap: ${listing(mine)}.`,
+  });
+
+  const shape = () => {
+    const rot = level >= 3 ? pick(rng, [90, 180, 270]) : 0;
+    const flip = level === 5;
+    return {
+      ask: flip ? 'Landsdelen är både vriden och spegelvänd. Vilken är det?' : rot ? 'Landsdelen har snurrat. Vilken är det?' : 'Vilken landsdel har den här formen?',
+      show: { kind: 'shape', ids: mine, rot, flip },
+      answer: partChoice(part),
+      solution: N[part],
+      explain: `Det var ${N[part]}.`,
+      reveal: { shown: facit(part) },
+    };
+  };
+
+  // Landskapet som når längst åt ett håll. Bara när det leder med en mil.
+  const extreme = () => {
+    const [word, toward, edge] = pick(rng, COMPASS);
+    const at = (id) => edge(w.geo.byId.get(id).box);
+    const [id, next, ...rest] = [...mine].sort((p, q) => at(p) - at(q));
+    if (at(next) - at(id) < 10) return null;
+    return {
+      ask: `Vilket är ${N[part]}s ${word} landskap?`,
+      show: null,
+      answer: choice(rng, id, level >= 5 ? [next, ...rest.slice(0, 2)] : some([next, ...rest])),
+      solution: id,
+      explain: `${id} når längst ${toward} i ${N[part]}.`,
+    };
+  };
+
+  // Landskapen i landsdelen som gränsar till en annan landsdel.
+  const border = (onMap) => () => {
+    const to = pick(rng, PARTS.filter((p) => p !== part));
+    const edge = mine.filter((x) => touches(x, to));
+    const inner = mine.filter((x) => !touches(x, to));
+    if (edge.length < 2 || inner.length < 3) return null;
+    if (!onMap) {
+      const id = pick(rng, edge);
+      return {
+        ask: `Vilket landskap i ${N[part]} gränsar till ${N[to]}?`,
+        show: null,
+        answer: choice(rng, id, some(inner)),
+        solution: id,
+        explain: `${id} gränsar till ${listing(I(id).neighbors.filter((x) => I(x).part === to))} i ${N[to]}.`,
+      };
+    }
+    const crop = cropFor(w.geo, [...mine, ...w.parts[to]]);
+    const base = { ...flat, crop, fills: paint(w.landskap.filter((x) => !mine.includes(x)), GREY), fontSize: textSize(crop, 21) };
+    return {
+      ask: `Tryck på de ${['', '', 'två', 'tre'][edge.length]} landskap i ${N[part]} som gränsar till ${N[to]}.`,
+      show: null,
+      answer: { kind: 'mapset', pick: 'landskap', targets: edge, only: mine, map: level >= 5 ? { ...flat, crop, plain: true } : base },
+      solution: edge.join(', '),
+      explain: `${listing(edge)} gränsar till ${N[to]}.`,
+      reveal: { map: { ...base, classes: paint(edge, 'right'), labels: edge.map((x) => label(w, x)) } },
+    };
+  };
+
+  // Älvar och sjöar som håller sig i en enda landsdel.
+  const waterPart = () => {
+    const kind = pick(rng, ['river', 'lake']);
+    const id = pick(rng, (kind === 'river' ? w.rivers : w.lakes).filter((x) => I(x).parts.length === 1));
+    const it = w.geo.byId.get(id);
+    const [p] = I(id).parts;
+    return {
+      ask: `I vilken landsdel ${kind === 'river' ? 'rinner' : 'ligger'} ${id}?`,
+      show: null,
+      answer: partChoice(p),
+      solution: N[p],
+      explain: kind === 'river' ? `${id} rinner genom ${listing(it.through)}, i ${N[p]}.` : `${id} ligger i ${listing(it.in)}, i ${N[p]}.`,
+    };
+  };
+
+  // … och de som delas av två landsdelar.
+  const twoParts = () => {
+    const kind = pick(rng, ['river', 'lake']);
+    const list = kind === 'river' ? w.rivers : w.lakes;
+    const id = pick(rng, list.filter((x) => I(x).parts.length === 2));
+    const [a, b] = PARTS.filter((p) => I(id).parts.includes(p)).map((p) => N[p]);
+    const it = w.geo.byId.get(id);
+    return {
+      ask: `${WHICH[kind]} ${kind === 'river' ? 'rinner genom' : 'ligger i'} både ${a} och ${b}?`,
+      show: null,
+      answer: choice(rng, id, some(list.filter((x) => I(x).parts.length === 1))),
+      solution: id,
+      explain: kind === 'river' ? `${id} rinner genom ${listing(it.through)}.` : `${id} ligger i ${listing(it.in)}.`,
+    };
+  };
+
+  const byLevel = [
+    null,
+    [coloured, whichPart, inPart, tapPart],
+    [coloured, whichPart, markedPart, notInPart, tapPart, shape],
+    [markedPart, inPart, notInPart, tapPart, count, shape, extreme, waterPart],
+    [markedPart, count, shape, extreme, border(false), border(true), waterPart, twoParts],
+    [notInPart, shape, extreme, border(false), border(true), waterPart, twoParts],
+  ][level];
+  for (let tries = 0; tries < 200; tries++) {
+    const p = pick(rng, byLevel)();
+    if (p) return p;
+  }
+  throw new Error('landsdelar: hittade ingen uppgift');
+}
+
 // ---------- Ut ----------
 
-const MAKERS = { baklanges, vokaltjuven, soppa, flatan, kod, gomda, ordmatte, gator, sen, udda, rakna, detektiven, skuggan, galna, felkartan, zoomen };
+const MAKERS = { baklanges, vokaltjuven, soppa, flatan, gomda, ordmatte, gator, sen, udda, rakna, detektiven, vatten, landsdelar, skuggan, galna, felkartan, zoomen };
 
 export const TYPE_IDS = TYPES.map((t) => t.id);
 
 // Ibland blir frågan själv galen: upp och ner, spegelvänd eller skakig.
-// Ord med bara bokstäver tål allt. Sådant med siffror får bara skaka.
+// Ett ensamt ord tål allt. Rader med flera saker får bara skaka.
 const TWIST_ALL = ['baklanges', 'vokaltjuven', 'soppa'];
-const TWIST_SHAKE = ['kod', 'sen', 'rakna', 'flatan'];
+const TWIST_SHAKE = ['sen', 'rakna', 'flatan'];
 export const TWISTS = ['flip', 'mirror', 'wobble'];
 
 export function twistFor(puzzle, rng = Math.random, chance = 0.4) {
@@ -827,12 +1221,13 @@ export function makePuzzle(world, type, level, rng = Math.random, seen = new Set
 }
 
 // Stämmer svaret? given är ett index (choice, shapes), en sträng (tiles),
-// ett id (map) eller en lista av id (mapset).
+// ett id (map) eller en lista av id (mapset). En karta kan godta flera
+// ställen (accept), till exempel vilket landskap som helst i en landsdel.
 export function isRight(puzzle, given) {
   const a = puzzle.answer;
   if (a.kind === 'choice' || a.kind === 'shapes') return given === a.correct;
   if (a.kind === 'tiles') return given === lettersOf(a.word);
-  if (a.kind === 'map') return given === a.target;
+  if (a.kind === 'map') return a.accept ? a.accept.includes(given) : given === a.target;
   return Array.isArray(given) && given.length === a.targets.length && a.targets.every((x) => given.includes(x));
 }
 

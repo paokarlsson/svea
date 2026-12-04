@@ -32,7 +32,7 @@ const mapShape = (geo, map) => {
 
 // Det man tittar på: ordet, meningen, skuggan … I facit byts en del ut.
 function showHtml(geo, p, revealed, twist) {
-  const s = p.show;
+  const s = (revealed && p.reveal?.shown) || p.show;
   const tw = twist && !revealed ? ` twist-${twist}` : '';
   if (revealed && p.reveal?.sentence) {
     const [i0, i1] = p.reveal.mark;
@@ -45,7 +45,7 @@ function showHtml(geo, p, revealed, twist) {
   if (revealed && p.reveal?.zoom) return `<div class="klur-mapbox square zoomout">${mapSvg(geo, p.reveal.map)}</div>`;
   if (!s) return '';
   if (s.kind === 'word') {
-    return `<div class="klur-word${s.small ? ' small' : ''}${tw}" style="font-size:${s.small ? 1.5 : wordSize(s.text)}rem">${esc(s.text)}</div>`;
+    return `<div class="klur-word${tw}" style="font-size:${wordSize(s.text)}rem">${esc(s.text)}</div>`;
   }
   if (s.kind === 'text') return `<p class="klur-text">${esc(s.text)}</p>`;
   if (s.kind === 'parts') {
@@ -59,7 +59,9 @@ function showHtml(geo, p, revealed, twist) {
   if (s.kind === 'words') return `<div class="klur-words${tw}">${s.words.map((x) => `<span>${esc(x)}</span>`).join('')}</div>`;
   if (s.kind === 'clues') return `<ul class="klur-clues">${s.clues.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
   if (s.kind === 'shape') {
-    return `<div class="silhouette-sticker klur-shape">${shapeSvg(geo.byId.get(s.id).rings, { rot: s.rot, flip: s.flip })}</div>`;
+    // Ett landskap eller en sjö, eller flera landskap som tillsammans blir en landsdel.
+    const rings = s.ids ? s.ids.map((id) => geo.byId.get(id).rings) : geo.byId.get(s.id).rings;
+    return `<div class="silhouette-sticker klur-shape">${shapeSvg(rings, { rot: s.rot, flip: s.flip })}</div>`;
   }
   if (s.kind === 'map') return `<div class="klur-mapbox square">${mapSvg(geo, s.map)}</div>`;
   return '';
@@ -72,7 +74,6 @@ export function stageHtml(geo, p, { revealed = false, twist = null, chip = true 
     ${chip ? `<span class="cat-chip klur-chip" style="--cat:${t.color}">${esc(t.title)} ${dots(p.level)}</span>` : ''}
     ${twist && !revealed ? `<span class="klur-twist">${TWIST_TEXT[twist]}</span>` : ''}
     <p class="klur-ask${p.ask.length > 70 ? ' long' : ''}">${esc(p.ask)}</p>
-    ${p.rule ? `<p class="klur-rule">${esc(p.rule)}</p>` : ''}
     ${showHtml(geo, p, revealed, twist)}`;
 }
 
