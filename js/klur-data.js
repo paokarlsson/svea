@@ -1,5 +1,5 @@
-// Det handskrivna innehållet i Kluriga kartan: sorterna, gåtor, ordmatte,
-// gömda namn och mönster. Allt som går att räkna fram ur kartan görs i klur-puzzles.js.
+// Det handskrivna innehållet i Kluriga kartan: sorterna, städerna, gåtor,
+// ordmatte, gömda namn och mönster. Allt som går att räkna fram ur kartan görs i klur-puzzles.js.
 
 // Sorterna i den ordning de står på startskärmen i Passa kartan. soft är
 // titeln med mjuka bindestreck, för de smala knapparna där.
@@ -17,16 +17,95 @@ export const TYPES = [
   { id: 'detektiven', title: 'Detektiven', soft: 'Detek\u00ADtiven', color: 'var(--lilac)' },
   { id: 'vatten', title: 'Sjöar och älvar', color: 'var(--coral)' },
   { id: 'landsdelar', title: 'Landsdelar', soft: 'Lands\u00ADdelar', color: '#9fe3ff' },
-  { id: 'skuggan', title: 'Skuggan', color: '#ffa94d' },
-  { id: 'galna', title: 'Galna kartan', color: '#b5e86b' },
-  { id: 'felkartan', title: 'Felkartan', color: '#ff9ecd' },
-  { id: 'zoomen', title: 'Zoomen', color: 'var(--sun)' },
+  { id: 'stader', title: 'Städer', color: '#ffa94d' },
+  { id: 'skuggan', title: 'Skuggan', color: '#b5e86b' },
+  { id: 'galna', title: 'Galna kartan', color: '#ff9ecd' },
+  { id: 'felkartan', title: 'Felkartan', color: 'var(--sun)' },
+  { id: 'zoomen', title: 'Zoomen', color: 'var(--mint)' },
 ];
 
 export const PART_NAMES = { G: 'Götaland', S: 'Svealand', N: 'Norrland' };
 
 // Landskap utan kust mot havet.
 export const INLAND = ['Dalsland', 'Värmland', 'Närke', 'Västmanland', 'Dalarna', 'Härjedalen', 'Jämtland', 'Lappland'];
+
+// Städer och orter. l är hur känd staden är (1 störst, 3 minst), at platsen på
+// kartan (SWEREF 99 TM i kilometer: x = E − 215, y = 7700 − N), in landskapet
+// och lake sjön som staden ligger vid. Stockholm och Göteborg ligger i två landskap.
+export const CITIES = [
+  { id: 'Malmö', l: 1, at: [159.2, 1536.1], in: ['Skåne'] },
+  { id: 'Helsingborg', l: 1, at: [141.4, 1486.4], in: ['Skåne'] },
+  { id: 'Lund', l: 2, at: [171.3, 1525.4], in: ['Skåne'] },
+  { id: 'Kristianstad', l: 2, at: [232.5, 1490.4], in: ['Skåne'] },
+  { id: 'Ystad', l: 3, at: [210.3, 1556.8], in: ['Skåne'] },
+  { id: 'Karlskrona', l: 2, at: [321.4, 1475.8], in: ['Blekinge'] },
+  { id: 'Karlshamn', l: 3, at: [276.5, 1475], in: ['Blekinge'] },
+  { id: 'Halmstad', l: 1, at: [153.7, 1416.8], in: ['Halland'] },
+  { id: 'Varberg', l: 3, at: [118.5, 1367.5], in: ['Halland'] },
+  { id: 'Växjö', l: 1, at: [273.2, 1396.1], in: ['Småland'] },
+  { id: 'Kalmar', l: 1, at: [368.2, 1419.3], in: ['Småland'] },
+  { id: 'Jönköping', l: 1, at: [235.2, 1295.3], in: ['Småland'], lake: 'Vättern' },
+  { id: 'Västervik', l: 3, at: [382.4, 1297.1], in: ['Småland'] },
+  { id: 'Borgholm', l: 2, at: [385.9, 1394.9], in: ['Öland'] },
+  { id: 'Visby', l: 1, at: [481.7, 1307.1], in: ['Gotland'] },
+  { id: 'Göteborg', l: 1, at: [104.8, 1299.7], in: ['Västergötland', 'Bohuslän'] },
+  { id: 'Borås', l: 2, at: [162.3, 1300.5], in: ['Västergötland'] },
+  { id: 'Skövde', l: 3, at: [217.5, 1227.2], in: ['Västergötland'] },
+  { id: 'Trollhättan', l: 3, at: [126, 1236.6], in: ['Västergötland'] },
+  { id: 'Vänersborg', l: 2, at: [128.5, 1225.9], in: ['Västergötland'], lake: 'Vänern' },
+  { id: 'Lidköping', l: 2, at: [177.7, 1213.6], in: ['Västergötland'], lake: 'Vänern' },
+  { id: 'Mariestad', l: 3, at: [216.9, 1191.6], in: ['Västergötland'], lake: 'Vänern' },
+  { id: 'Hjo', l: 3, at: [243.3, 1237.3], in: ['Västergötland'], lake: 'Vättern' },
+  { id: 'Linköping', l: 1, at: [321.3, 1225.4], in: ['Östergötland'] },
+  { id: 'Norrköping', l: 1, at: [353.8, 1204.5], in: ['Östergötland'] },
+  { id: 'Motala', l: 2, at: [287.2, 1211.5], in: ['Östergötland'], lake: 'Vättern' },
+  { id: 'Vadstena', l: 3, at: [278.6, 1221.3], in: ['Östergötland'], lake: 'Vättern' },
+  { id: 'Uddevalla', l: 2, at: [105.8, 1228.4], in: ['Bohuslän'] },
+  { id: 'Strömstad', l: 3, at: [64.7, 1160.4], in: ['Bohuslän'] },
+  { id: 'Åmål', l: 3, at: [153.3, 1152], in: ['Dalsland'], lake: 'Vänern' },
+  { id: 'Karlstad', l: 1, at: [200, 1116.8], in: ['Värmland'], lake: 'Vänern' },
+  { id: 'Kristinehamn', l: 3, at: [234.2, 1125.1], in: ['Värmland'], lake: 'Vänern' },
+  { id: 'Arvika', l: 3, at: [149.3, 1084.7], in: ['Värmland'] },
+  { id: 'Örebro', l: 1, at: [297.1, 1129.3], in: ['Närke'], lake: 'Hjälmaren' },
+  { id: 'Västerås', l: 1, at: [372.2, 1090.9], in: ['Västmanland'], lake: 'Mälaren' },
+  { id: 'Köping', l: 3, at: [341.3, 1102.5], in: ['Västmanland'], lake: 'Mälaren' },
+  { id: 'Sala', l: 3, at: [374.8, 1056.3], in: ['Västmanland'] },
+  { id: 'Eskilstuna', l: 2, at: [370.8, 1117.7], in: ['Södermanland'] },
+  { id: 'Nyköping', l: 2, at: [401.2, 1185.7], in: ['Södermanland'] },
+  { id: 'Strängnäs', l: 3, at: [400.4, 1116.2], in: ['Södermanland'], lake: 'Mälaren' },
+  { id: 'Södertälje', l: 2, at: [435, 1135.2], in: ['Södermanland'], lake: 'Mälaren' },
+  { id: 'Stockholm', l: 1, at: [459.6, 1119.3], in: ['Uppland', 'Södermanland'], lake: 'Mälaren' },
+  { id: 'Uppsala', l: 1, at: [432.8, 1061.3], in: ['Uppland'] },
+  { id: 'Norrtälje', l: 3, at: [493.1, 1069.7], in: ['Uppland'] },
+  { id: 'Sigtuna', l: 3, at: [438.6, 1088.1], in: ['Uppland'], lake: 'Mälaren' },
+  { id: 'Falun', l: 1, at: [319.8, 980.8], in: ['Dalarna'] },
+  { id: 'Borlänge', l: 2, at: [309, 994.4], in: ['Dalarna'] },
+  { id: 'Mora', l: 2, at: [260.3, 936.3], in: ['Dalarna'], lake: 'Siljan' },
+  { id: 'Rättvik', l: 3, at: [291.4, 949.9], in: ['Dalarna'], lake: 'Siljan' },
+  { id: 'Leksand', l: 3, at: [284.9, 967.3], in: ['Dalarna'], lake: 'Siljan' },
+  { id: 'Gävle', l: 1, at: [402, 971.5], in: ['Gästrikland'] },
+  { id: 'Sandviken', l: 3, at: [382.2, 978.6], in: ['Gästrikland'] },
+  { id: 'Hudiksvall', l: 2, at: [396.2, 854.2], in: ['Hälsingland'] },
+  { id: 'Söderhamn', l: 3, at: [395.2, 901.6], in: ['Hälsingland'] },
+  { id: 'Bollnäs', l: 3, at: [359.6, 897.7], in: ['Hälsingland'] },
+  { id: 'Sveg', l: 3, at: [251.4, 821.8], in: ['Härjedalen'] },
+  { id: 'Sundsvall', l: 1, at: [404.3, 780.1], in: ['Medelpad'] },
+  { id: 'Östersund', l: 1, at: [266.7, 694.4], in: ['Jämtland'], lake: 'Storsjön' },
+  { id: 'Härnösand', l: 2, at: [435.6, 752], in: ['Ångermanland'] },
+  { id: 'Örnsköldsvik', l: 2, at: [471.3, 676.7], in: ['Ångermanland'] },
+  { id: 'Sollefteå', l: 3, at: [399.4, 693.9], in: ['Ångermanland'] },
+  { id: 'Umeå', l: 1, at: [543.8, 611.7], in: ['Västerbotten'] },
+  { id: 'Skellefteå', l: 2, at: [568, 506], in: ['Västerbotten'] },
+  { id: 'Luleå', l: 1, at: [614.5, 407.7], in: ['Norrbotten'] },
+  { id: 'Piteå', l: 2, at: [586.5, 440.7], in: ['Norrbotten'] },
+  { id: 'Haparanda', l: 2, at: [701.2, 368.1], in: ['Norrbotten'] },
+  { id: 'Boden', l: 3, at: [590.2, 383.3], in: ['Norrbotten'] },
+  { id: 'Kiruna', l: 1, at: [504.6, 163.9], in: ['Lappland'] },
+  { id: 'Gällivare', l: 2, at: [530.2, 242.6], in: ['Lappland'] },
+  { id: 'Jokkmokk', l: 3, at: [498.5, 304.2], in: ['Lappland'] },
+  { id: 'Arjeplog', l: 3, at: [415.9, 371.3], in: ['Lappland'], lake: 'Hornavan' },
+  { id: 'Lycksele', l: 3, at: [460.9, 531.5], in: ['Lappland'] },
+];
 
 // Gåtor och kluringar. q fråga, a rätt svar, w tre fel svar, e förklaring, l nivå 1–5.
 export const GATOR = [

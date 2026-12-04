@@ -199,6 +199,7 @@ function frame([x, y, w, h], rot, flip) {
 //   labels    [{ at: [x, y], text, from: [x, y] }], from ger ett streck till platsen
 //   hole      id på ett landskap som ritas som ett hål
 //   pin       [x, y] en markering
+//   pins      [{ at: [x, y], text, cls }] flera markeringar med en bokstav i
 //   trail     { points: [[x, y], …], done: n } en resväg med n avklarade stopp
 //   fontSize  textstorlek i kartenheter
 export function mapSvg(geo, opt = {}) {
@@ -236,6 +237,11 @@ export function mapSvg(geo, opt = {}) {
     points.forEach(([x, y], i) => {
       o += `<circle class="stop ${i < done ? 'done' : i === done ? 'here' : ''}" cx="${r1(x)}" cy="${r1(y)}" r="${r1(i === done ? r * 1.7 : r)}"/>`;
     });
+  }
+  for (const p of opt.pins ?? []) {
+    const [x, y] = p.at;
+    o += `<circle class="pin-dot ${p.cls ?? ''}" cx="${r1(x)}" cy="${r1(y)}" r="${r1(fs * 0.85)}"/>`;
+    o += `<text class="pin-lbl" x="${r1(x)}" y="${r1(y + fs * 0.36)}" font-size="${r1(fs)}" text-anchor="middle">${escXml(p.text)}</text>`;
   }
   for (const lb of opt.labels ?? []) {
     const [x, y] = lb.at;

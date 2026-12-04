@@ -60,7 +60,7 @@ function loadPlayers() {
 // Från början är alla sorter ikryssade. Valet sparas som { on, known }, så att
 // sorter som har kommit till sedan dess också är ikryssade. Förr sparades
 // bara listan, och då fanns inte sorterna i ADDED.
-const ADDED = ['vatten', 'landsdelar'];
+const ADDED = ['vatten', 'landsdelar', 'stader'];
 
 function loadCategories() {
   const saved = read(CATEGORY_KEY);

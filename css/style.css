@@ -1027,6 +1027,16 @@ body[data-screen='klur-wrong'] {
   stroke-width: 2.5px;
 }
 
+.kmap .pin-dot.right {
+  fill: var(--mint);
+}
+
+.kmap .pin-lbl {
+  font-family: var(--display);
+  fill: var(--ink);
+  pointer-events: none;
+}
+
 .kmap .trail {
   fill: none;
   stroke: var(--ink);

@@ -104,7 +104,7 @@ test('färre alternativ: rätt svar är kvar och ordningen behålls', () => {
       }
       // Landsdelarna har bara tre alternativ från början. Då tas inget bort.
       const before = full.answer.options.length;
-      assert.ok(before === 4 || (type === 'landsdelar' && before === 3), type);
+      assert.ok(before === 4 || (full.answer.options.includes('Norrland') && before === 3), type);
       assert.equal(a.options.length, 3);
       assert.deepEqual(a.options[a.correct], full.answer.options[full.answer.correct]);
       assert.ok(isRight(p, a.correct) && !isRight(p, (a.correct + 1) % 3));
@@ -124,7 +124,7 @@ test('kluringen följer nivån för den som håller mobilen', () => {
     assert.equal(puzzle.level, puzzleLevel(level, game.difficulty()));
     const a = puzzle.answer;
     if (a.kind === 'choice' || a.kind === 'shapes') {
-      const three = puzzle.type === 'landsdelar' && a.options.includes('Norrland');
+      const three = a.options.includes('Norrland') && a.options.includes('Götaland');
       assert.equal(a.options.length, three ? 3 : LEVELS[level].options);
     }
     assert.equal(answerCorrectly(game), 'correct');
