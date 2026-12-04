@@ -1,66 +1,121 @@
-# Sverigekartan – plugga inför provet
+# Kluriga kartan
 
-En övningskarta för provet om **landskap, älvar och sjöar**: 48 namn som ska
-placeras rätt på kartan.
+Kluringar och pussel för en spelare, med Sveriges landskap, älvar och sjöar
+som spelbräde. Ordlekar, koder, mönster och kartor som har ställts på huvudet,
+plus ett pussel av landskapen.
 
-| Del      | Antal | Godkänt |
-|----------|-------|---------|
-| Landskap | 25    | minst 13 |
-| Älvar    | 14    | minst 8  |
-| Sjöar    | 9     | minst 6  |
+Allt handlar om de 25 landskapen, 14 älvar och 9 sjöar, men ingen fråga är ett
+rent förhör. Man ska klura ut svaret.
 
-Älvarna och sjöarna är numrerade som på bladet från skolan (älvarna norr till söder).
+Spelet är en installerbar webbapp utan konton eller server, och fungerar helt
+offline när det har öppnats en gång. Det ligger på
+<https://paokarlsson.github.io/svea/>.
 
-## Öppna
+## Spelet
 
-Kartan ligger på <https://paokarlsson.github.io/svea/> och övningsbladet på
-<https://paokarlsson.github.io/svea/ovningsblad.pdf>.
+- **Resan norrut:** 15 stopp längs en slumpad väg genom grannlandskap från
+  Skåne till Lappland. Varje stopp är en kluring, och de blir svårare ju längre
+  norrut man kommer. Fel svar eller slut på tid kostar ett av tre liv. Rekordet
+  sparas på mobilen.
+- **Fritt spel:** välj en sorts kluring och spela åtta i rad med stigande
+  svårighet. Resultatet ger upp till tre stjärnor per sort. **Blandat kaos**
+  blandar alla sorter.
+- **Sverigepusslet:** dra landskapen på plats i Götaland, Svealand, Norrland
+  eller hela Sverige. Gränserna kan döljas, och i galet läge ligger bitarna
+  vridna och snurras med ett tryck. Bästa tiden sparas.
 
-Det går också att öppna `index.html` direkt i en webbläsare (dubbelklicka,
-fungerar utan server). `mapdata.js` måste ligga i samma mapp.
+Det finns 16 sorters kluringar:
+
+| Sort | Vad man gör |
+| --- | --- |
+| Kluringar | Ordvitsar och tankenötter om namnen |
+| Baklänges | Läs namnet från fel håll |
+| Vokaltjuven | Någon har stulit alla vokaler |
+| Bokstavssoppa | Reda ut ett omkastat namn |
+| Ordmatte | Lägg ihop ledtrådar till ett namn |
+| Gömda namn | Hitta namnet som gömmer sig i en mening |
+| Vad kommer sen? | Fortsätt mönstret |
+| Udda fågeln | Vilken hör inte hit, och varför? |
+| Flätan | Två namn har flätats ihop |
+| Hemlig kod | Knäck chiffret |
+| Bokstavsjakten | Räkna bokstäver utan att tappa bort sig |
+| Detektiven | Uteslut landskap med ledtrådar tills ett är kvar |
+| Skuggan | Känn igen formen, även när den är vriden |
+| Galna kartan | Kartan är spegelvänd eller upp och ner |
+| Felkartan | Någon har bytt plats på skyltarna |
+| Zoomen | Var är vi? Kartan är inzoomad |
+
+Tiden är påslagen från början (40–75 sekunder per kluring beroende på sort) och
+kan stängas av i menyn. På de svårare nivåerna skriver man svaret med
+bokstavsbrickor i stället för att välja bland alternativ, och ibland vänds
+uppgiften upp och ner eller börjar skaka.
+
+Alla kluringar byggs av data. Kartfrågorna, grannarna och bokstavslekarna
+räknas fram ur `data/sverige.json`, och testerna kontrollerar att varje sort
+på varje nivå har exakt ett rätt svar. Gåtorna, ordmatten och de gömda orden
+är skrivna för hand i `js/klur-data.js`.
+
+Rekord, stjärnor och inställningar sparas bara i webbläsaren (localStorage).
+Spelet låg tidigare i Passa flaggan, och det som sparades där tas med första
+gången Kluriga kartan öppnas.
+
+## Ljud
+
+Ljudeffekterna syntetiseras med Web Audio API, bara musiken är ljudfiler. När
+klockan går tickar en puls som ökar mot slutet, och tar tiden slut tystnar allt
+innan det smäller. Rätt och fel svar har varsitt kort ljud. Menyn har låg
+musik (`ljud/meny.mp3`) och vinsterna en vinnarlåt (`ljud/vinnare.mp3`). Ljud
+av/på finns i menyn.
+
+## Utveckling
+
+Inga beroenden behövs, bara Node 22 och Python för den lokala servern.
+
+```sh
+npm start        # http://localhost:8000
+npm test         # tester av kluringarna, kartan och pulsen
+npm run build    # efter ändringar i data/, js/, css/, index.html eller icons/
+```
+
+`npm run build` genererar `precache.js` (listan med filer som sparas för
+offline-läge, med en version som ändras när innehållet ändras) och skriver
+versionen i `sw.js`. Båda ska checkas in. CI kontrollerar att de är aktuella.
+
+### Struktur
+
+- `js/main.js`: start, ljud av/på, blinkningar, konfetti, bakåtknappen och uppdateringar
+- `js/klur.js`: skärmarna (meny, resa, fritt spel)
+- `js/klur-puzzles.js`: bygger kluringarna och rättar svaren, utan DOM
+- `js/klur-data.js`: sorterna och de handskrivna kluringarna
+- `js/klur-map.js`: kartgeometri, träfftest och kartritning, utan DOM
+- `js/klur-pussel.js`: Sverigepusslet
+- `js/audio.js`: ljudmotorn (puls, effekter, smäll, musik) och vibration
+- `js/tempo.js`: pulsens tempo och finter
+- `sw.js`: service worker för offline-läge
+- `data/sverige.json`: landskap, älvar och sjöar som förenklade former i
+  SWEREF 99 TM, där en enhet är en kilometer
 
 ## Publicering
 
-Workflowen `.github/workflows/pages.yml` publicerar `index.html`, `mapdata.js`
-och `ovningsblad.pdf` till GitHub Pages vid push till `main`. Det kräver att
-**Settings → Pages → Source** står på **GitHub Actions**.
+Workflowen `.github/workflows/pages.yml` testar och publicerar till GitHub Pages
+vid push till `main`. Det kräver att **Settings → Pages → Source** står på
+**GitHub Actions**.
 
-## Lägen
+## Kända begränsningar
 
-- **Plugga** – tryck på ett landskap, en älv eller en sjö och se vad den heter,
-  vilken landsdel den ligger i, vilka grannar den har och ett minnestips.
-  Namnlistan visar vad du redan kan (grönt = rätt två gånger i rad).
-- **Hitta** – du får ett namn och trycker där det ligger på kartan.
-  Det du missar kommer tillbaka senare i samma runda.
-- **Namnge** – något lyser orange. Välj bland fyra namn eller skriv själv
-  (stavningen kontrolleras, små stavfel godkänns men rättas).
-- **Provet** – alla 48 i blandad ordning utan ledtrådar. Resultatet visas per
-  del med gränsen för godkänt, och felen kan övas på direkt.
-- **Fakta** – det som också står i häftet (landsdelar, huvudstad, kommuner)
-  och ett litet förhör, där landskapen ska placeras i rätt landsdel.
+- Spelet är provspelat i en mobilstor webbläsare med mus, inte på en riktig
+  pekskärm. Pusslets drag-och-släpp är det som mest behöver provas där.
+- Vibration fungerar inte på iPhone (Safari saknar Vibration API).
+- På iPhone sätts `navigator.audioSession.type = "playback"` så att ljudet
+  hörs trots ljudlöst läge. Det kräver iOS 16.4 eller senare.
 
-Resultaten sparas bara i webbläsaren (localStorage).
+## Källor och licenser
 
-## Övningsblad på papper
-
-`ovningsblad.pdf` (A4, 4 sidor): tom karta med bokstäver för landskapen och
-nummer för älvar och sjöar, skrivrader, frågor om landsdelarna och facit.
-
-## Bygga om kartdata
-
-```sh
-pip install shapely pyproj
-python3 tools/fetch_osm.py   # hämtar data (behövs bara om data/ ska uppdateras)
-python3 tools/build_map.py   # skriver mapdata.js
-node tools/make_pdf.js       # skriver ovningsblad.pdf (kräver Playwright)
-```
-
-Landskapsgränserna kommer från OpenStreetMap. Där OpenStreetMap saknar en
-egen landskapsgräns används länet (Skåne, Blekinge, Halland, Värmland, Dalarna),
-kommunen (Gotland, Härjedalen) eller ön (Öland). Jämtland är Jämtlands län utan
-Härjedalens kommun, och Lappland är det som blir kvar av Norrbottens och
-Västerbottens län när kustlandskapen är borttagna. Det ger små avvikelser mot
-de exakta landskapsgränserna men ingen som syns på en skolkarta.
-
-Kartdata © [OpenStreetMap-bidragsgivare](https://www.openstreetmap.org/copyright)
-(ODbL) och [Natural Earth](https://www.naturalearthdata.com/) (public domain).
+- Kartan: landskap, älvar och sjöar från
+  [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap-bidragsgivare,
+  ODbL. Rikets kontur från Natural Earth (public domain).
+- Typsnitt: [Lilita One](https://fonts.google.com/specimen/Lilita+One) och
+  [Nunito](https://fonts.google.com/specimen/Nunito), SIL Open Font License
+  (`fonts/OFL-*.txt`). Ligger lokalt så att de fungerar offline.
+- Musik: skapad med [Suno](https://suno.com). Vilka rättigheter som gäller beror
+  på vilket Suno-abonnemang låtarna gjordes med.
