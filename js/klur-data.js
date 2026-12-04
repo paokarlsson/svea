@@ -1,25 +1,25 @@
-// Det handskrivna innehållet i Kluriga kartan: gåtor, ordmatte, gömda namn
-// och mönster. Allt som går att räkna fram ur kartan görs i klur-puzzles.js.
+// Det handskrivna innehållet i Kluriga kartan: sorterna, gåtor, ordmatte,
+// gömda namn och mönster. Allt som går att räkna fram ur kartan görs i klur-puzzles.js.
 
-// Klurigheterna i den ordning de visas i menyn. soft är titeln med mjuka
-// bindestreck, för de smala rutorna i menyn.
+// Sorterna i den ordning de står på startskärmen i Passa kartan. soft är
+// titeln med mjuka bindestreck, för de smala knapparna där.
 export const TYPES = [
-  { id: 'gator', title: 'Kluringar', blurb: 'Tänk ett varv till', glyph: '?!', color: 'var(--sun)' },
-  { id: 'baklanges', title: 'Baklänges', blurb: 'Namnet står åt fel håll', glyph: 'CBA', color: 'var(--mint)' },
-  { id: 'vokaltjuven', title: 'Vokaltjuven', soft: 'Vokal\u00ADtjuven', blurb: 'Vokalerna är stulna', glyph: 'V_N', color: 'var(--lilac)' },
-  { id: 'soppa', title: 'Bokstavssoppa', soft: 'Bokstavs\u00ADsoppa', blurb: 'Huller om buller', glyph: 'ÖÅÄ', color: 'var(--coral)' },
-  { id: 'ordmatte', title: 'Ordmatte', blurb: 'Lös ledtrådarna, lägg ihop', glyph: 'A+B', color: '#9fe3ff' },
-  { id: 'gomda', title: 'Gömda namn', blurb: 'Ett namn smyger i meningen', glyph: '(a)', color: '#ffa94d' },
-  { id: 'sen', title: 'Vad kommer sen?', blurb: 'Hitta mönstret', glyph: '1 2 ?', color: '#b5e86b' },
-  { id: 'udda', title: 'Udda fågeln', blurb: 'Vilken hör inte hit?', glyph: 'ooO', color: '#ff9ecd' },
-  { id: 'flatan', title: 'Flätan', blurb: 'Två namn i ett', glyph: 'AbA', color: 'var(--sun)' },
-  { id: 'kod', title: 'Hemlig kod', blurb: 'Knäck koden', glyph: '#7', color: 'var(--mint)' },
-  { id: 'rakna', title: 'Bokstavsjakten', soft: 'Bokstavs\u00ADjakten', blurb: 'Räkna noga', glyph: '×3', color: 'var(--lilac)' },
-  { id: 'detektiven', title: 'Detektiven', soft: 'Detek\u00ADtiven', blurb: 'Vem är jag?', glyph: 'Hm…', color: 'var(--coral)' },
-  { id: 'skuggan', title: 'Skuggan', blurb: 'Känn igen formen', shape: 'Gotland', color: '#9fe3ff' },
-  { id: 'galna', title: 'Galna kartan', blurb: 'Kartan har fått fnatt', shape: 'sweden', color: '#ffa94d' },
-  { id: 'felkartan', title: 'Felkartan', blurb: 'Namn har bytt plats', glyph: 'A/B', color: '#b5e86b' },
-  { id: 'zoomen', title: 'Zoomen', blurb: 'Var på kartan är vi?', glyph: '×8', color: '#ff9ecd' },
+  { id: 'gator', title: 'Kluringar', color: 'var(--sun)' },
+  { id: 'baklanges', title: 'Baklänges', color: 'var(--mint)' },
+  { id: 'vokaltjuven', title: 'Vokaltjuven', soft: 'Vokal\u00ADtjuven', color: 'var(--lilac)' },
+  { id: 'soppa', title: 'Bokstavssoppa', soft: 'Bokstavs\u00ADsoppa', color: 'var(--coral)' },
+  { id: 'ordmatte', title: 'Ordmatte', color: '#9fe3ff' },
+  { id: 'gomda', title: 'Gömda namn', color: '#ffa94d' },
+  { id: 'sen', title: 'Vad kommer sen?', color: '#b5e86b' },
+  { id: 'udda', title: 'Udda fågeln', color: '#ff9ecd' },
+  { id: 'flatan', title: 'Flätan', color: 'var(--sun)' },
+  { id: 'kod', title: 'Hemlig kod', color: 'var(--mint)' },
+  { id: 'rakna', title: 'Bokstavsjakten', soft: 'Bokstavs\u00ADjakten', color: 'var(--lilac)' },
+  { id: 'detektiven', title: 'Detektiven', soft: 'Detek\u00ADtiven', color: 'var(--coral)' },
+  { id: 'skuggan', title: 'Skuggan', color: '#9fe3ff' },
+  { id: 'galna', title: 'Galna kartan', color: '#ffa94d' },
+  { id: 'felkartan', title: 'Felkartan', color: '#b5e86b' },
+  { id: 'zoomen', title: 'Zoomen', color: '#ff9ecd' },
 ];
 
 export const PART_NAMES = { G: 'Götaland', S: 'Svealand', N: 'Norrland' };

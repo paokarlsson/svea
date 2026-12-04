@@ -116,9 +116,26 @@ p {
   font-weight: 400;
 }
 
+.sticker {
+  display: inline-block;
+  padding: 10px 22px;
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
 .hint {
   font-size: 1.05rem;
   color: var(--muted);
+}
+
+.giant {
+  font-family: var(--display);
+  font-size: clamp(3rem, 15vw, 5rem);
+  line-height: 1;
+  word-break: break-word;
+  transform: rotate(-2deg);
 }
 
 .btn {
@@ -190,6 +207,7 @@ p {
   font-size: 1.05rem;
 }
 
+.rules,
 .credits {
   border: var(--line);
   border-radius: var(--radius);
@@ -198,10 +216,15 @@ p {
   font-weight: 700;
 }
 
+.rules summary,
 .credits summary {
   font-family: var(--display);
   font-size: 1.15rem;
   cursor: pointer;
+}
+
+.rules li {
+  margin: 6px 0;
 }
 
 .credits a {
@@ -290,6 +313,16 @@ p {
 
 .answers.names .answer:nth-child(4n + 4) {
   background: var(--sun);
+}
+
+/* Tre alternativ: det sista står ensamt på sin rad. */
+.answers.n3 .answer:last-child {
+  grid-column: 1 / -1;
+}
+
+.answers.klur-shapes.n3 .answer:last-child {
+  justify-self: center;
+  width: calc(50% - 7px);
 }
 
 .confetti {
@@ -433,7 +466,7 @@ p {
 
 /* ---------- Effekter ---------- */
 
-/* Frysningen mellan att tiden tar slut och att smällen visas. */
+/* Frysningen mellan att bomben smäller, eller tiden tar slut, och att smällen visas. */
 body.frozen #app {
   filter: grayscale(1) brightness(0.45);
   pointer-events: none;
@@ -475,6 +508,10 @@ body.frozen #app {
   animation-duration: 0.5s;
 }
 
+body.shake #app {
+  animation: shake 0.5s;
+}
+
 @keyframes flash {
   0% { opacity: 0.97; }
   60% { opacity: 0.92; }
@@ -488,6 +525,12 @@ body.frozen #app {
 
 @keyframes pop {
   from { transform: scale(0.6) rotate(-8deg); opacity: 0; }
+}
+
+@keyframes boom {
+  0% { transform: scale(0.2) rotate(-20deg); }
+  70% { transform: scale(1.15) rotate(4deg); }
+  100% { transform: scale(1); }
 }
 
 @keyframes shake {
@@ -534,14 +577,19 @@ body[data-screen='klur-wrong'] {
   font-size: 2.6rem;
 }
 
-.klur-card.resa {
+.klur-card.passa {
   background: var(--sun);
   transform: rotate(-1deg);
 }
 
+.klur-card.resa {
+  background: var(--lilac);
+  transform: rotate(0.8deg);
+}
+
 .klur-card.pussel {
   background: var(--mint);
-  transform: rotate(0.8deg);
+  transform: rotate(-0.6deg);
 }
 
 .klur-mini svg {
@@ -555,71 +603,6 @@ body[data-screen='klur-wrong'] {
   font-weight: 400;
 }
 
-.klur-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  padding: 0 4px 4px 0;
-}
-
-.klur-tile {
-  font: inherit;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  min-width: 0;
-  padding: 10px 4px 8px;
-  border: var(--line);
-  border-radius: 16px;
-  background: var(--tile, var(--paper));
-  color: var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
-  text-align: center;
-  cursor: pointer;
-  transition: transform 0.06s, box-shadow 0.06s;
-}
-
-.klur-tile:active {
-  transform: translate(3px, 3px);
-  box-shadow: var(--shadow-pressed);
-}
-
-.klur-glyph {
-  height: 38px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--display);
-  font-size: 1.6rem;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.klur-glyph svg {
-  width: 38px;
-  height: 38px;
-}
-
-.klur-tile-title {
-  font-family: var(--display);
-  font-size: 1rem;
-  line-height: 1.05;
-  max-width: 100%;
-}
-
-.klur-tile-blurb {
-  min-height: 2.2em;
-  font-size: 0.78rem;
-  line-height: 1.1;
-  color: var(--muted);
-}
-
-.klur-stars {
-  display: inline-flex;
-  gap: 1px;
-}
-
 /* Frågeskärmen */
 
 .klur-play {
@@ -630,7 +613,6 @@ body[data-screen='klur-wrong'] {
   font-size: 0.95rem;
 }
 
-.klur-score,
 .pz-clock {
   padding: 4px 12px;
   font-size: 1rem;
@@ -1536,4 +1518,407 @@ body[data-screen='klur-wrong'] {
 /* Detektiven har ledtrådar ovanför kartan: håll kartan lite lägre så att allt får plats. */
 .klur-play[data-type='detektiven'] .klur-pick .kmap {
   max-height: 48dvh;
+}
+
+/* ---------- Passa kartan ---------- */
+
+body[data-screen='passa-exploded'] {
+  background-color: var(--coral);
+}
+
+body[data-screen='passa-over'] {
+  background-color: var(--sun);
+}
+
+body[data-screen='passa-handover'] {
+  background-color: var(--mint);
+}
+
+/* Startskärmen */
+
+.logo-bomb {
+  display: flex;
+  justify-content: center;
+  animation: wobble 2.4s ease-in-out infinite;
+}
+
+.players {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.player-row {
+  display: grid;
+  grid-template-columns: 1fr 5.2rem auto;
+  grid-template-areas:
+    'alias age remove'
+    'levels levels levels';
+  gap: 8px;
+  padding: 12px;
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.player-row input {
+  font: inherit;
+  font-size: 1.15rem;
+  min-width: 0;
+  padding: 10px 12px;
+  border: var(--line);
+  border-radius: 12px;
+  background: #f4f4f4;
+  color: var(--ink);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.player-row input:focus {
+  outline: none;
+  background: #fff8d6;
+}
+
+.player-row .alias {
+  grid-area: alias;
+}
+
+.player-row .age {
+  grid-area: age;
+}
+
+.player-row .remove {
+  grid-area: remove;
+  width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+}
+
+.levels {
+  grid-area: levels;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.level {
+  font: inherit;
+  font-weight: 900;
+  min-height: 44px;
+  border: var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.level.on[data-level='barn'] {
+  background: var(--mint);
+}
+
+.level.on[data-level='normal'] {
+  background: var(--sun);
+}
+
+.level.on[data-level='nord'] {
+  background: var(--lilac);
+}
+
+.level.on {
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18);
+}
+
+/* Sorterna: kryssas i på startskärmen och väljs av den som sprängdes. */
+
+.categories {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Undertexten på egen rad, så att knappen bredvid får plats. */
+.section-row .section-title span {
+  display: block;
+  margin-left: 0;
+}
+
+.mini {
+  flex-shrink: 0;
+  font: inherit;
+  font-weight: 900;
+  font-size: 0.9rem;
+  min-height: 36px;
+  padding: 4px 14px;
+  border: var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.category-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cat {
+  font: inherit;
+  font-weight: 900;
+  font-size: 0.95rem;
+  line-height: 1.1;
+  min-height: 56px;
+  padding: 6px;
+  border: var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--muted);
+  hyphens: manual;
+}
+
+.cat.on {
+  background: var(--cat);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.chooser .cat {
+  min-height: 44px;
+}
+
+.chooser-hint {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* Matchen */
+
+.bomb-idle {
+  animation: wobble 2.4s ease-in-out infinite;
+}
+
+.intro .lives-list {
+  margin-top: 6px;
+}
+
+.handover {
+  gap: 26px;
+}
+
+.handover .giant {
+  animation: pop 0.35s ease-out;
+}
+
+.out-tag {
+  padding: 2px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: 0.9rem;
+  font-weight: 900;
+}
+
+.passa-wait {
+  text-align: center;
+}
+
+.frikort .card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.card-icon {
+  animation: pop 0.4s ease-out;
+}
+
+.card-title {
+  font-family: var(--display);
+  font-size: 3.4rem;
+  line-height: 1;
+}
+
+/* Smällen */
+
+.boom {
+  position: relative;
+  width: min(250px, 64vw, 34dvh);
+  aspect-ratio: 320 / 210;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: boom 0.6s ease-out;
+}
+
+.boom .burst {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.boom span {
+  position: relative;
+  font-family: var(--display);
+  font-size: clamp(3.6rem, 19vw, 5rem);
+  line-height: 1;
+  transform: rotate(-5deg);
+}
+
+.loser {
+  transform: rotate(2deg);
+}
+
+.loser-name {
+  font-family: var(--display);
+  font-size: 2.2rem;
+  line-height: 1;
+}
+
+.note {
+  font-size: 1.1rem;
+}
+
+/* Facit till kluringen som låg framme när det small. */
+.reveal {
+  width: 100%;
+  max-width: 400px;
+  padding: 10px 14px;
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+
+.reveal-label {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.reveal-name {
+  font-family: var(--display);
+  font-size: 1.6rem;
+  line-height: 1.05;
+}
+
+.reveal-text {
+  margin-top: 2px;
+  font-size: 0.98rem;
+  line-height: 1.25;
+}
+
+.lives-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 5px 5px 0;
+  width: 100%;
+  max-width: 400px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+/* En rad per spelare: namn till vänster, hjärtan till höger. */
+.tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 10px;
+  border: var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.tile:nth-child(4n + 1) {
+  background: var(--sun);
+}
+
+.tile:nth-child(4n + 2) {
+  background: var(--mint);
+}
+
+.tile:nth-child(4n + 3) {
+  background: var(--lilac);
+}
+
+.tile:nth-child(4n + 4) {
+  background: #9fe3ff;
+}
+
+.tile-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 900;
+}
+
+.tile.out {
+  background: #d9d9d9;
+  opacity: 0.7;
+}
+
+.tile.hit {
+  transform: rotate(-3deg) scale(1.05);
+  animation: shake 0.5s;
+}
+
+.over {
+  overflow: hidden;
+}
+
+.trophy {
+  animation: pop 0.5s ease-out;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background-color: var(--lilac);
+  background-image: radial-gradient(circle, rgba(0, 0, 0, 0.12) 1.5px, transparent 2px);
+  background-size: 18px 18px;
+}
+
+.dialog {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.dialog .lead {
+  font-family: var(--display);
+  font-size: 2.4rem;
+  transform: rotate(-2deg);
 }

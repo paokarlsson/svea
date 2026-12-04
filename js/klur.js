@@ -1,38 +1,26 @@
-// Kluriga kartan: menyn, frågeskärmen och Resan norrut. Spelet ritar sig
-// självt i #app och sköter sina egna tryck. main.js står för ljudet,
-// blinkningarna, konfettin och bakåtknappen.
-import { TYPES, HURRA, AJDA } from './klur-data.js';
-import { buildGeo, mapSvg, shapeSvg, hitTest } from './klur-map.js';
-import { buildWorld, makePuzzle, makeRoute, isRight, TYPE_IDS } from './klur-puzzles.js';
+// Kluriga kartan: menyn och Resan norrut. Spelet ritar sig självt i #app och
+// sköter sina egna tryck. Passa kartan och Sverigepusslet har egna filer.
+// main.js står för ljudet, blinkningarna, konfettin och bakåtknappen.
+import { HURRA, AJDA } from './klur-data.js';
+import { buildGeo, mapSvg } from './klur-map.js';
+import { buildWorld, makePuzzle, makeRoute, isRight, twistFor, TYPE_IDS } from './klur-puzzles.js';
+import { stageHtml, answerHtml, verdictHtml, startZoom, newInput, paintInput, answerClick } from './klur-view.js';
 import { createPussel } from './klur-pussel.js';
+import { createPassa } from './passa.js';
 import { esc } from './html.js';
 import { pick, shuffle } from './random.js';
 import { vibrate } from './audio.js';
 import * as icon from './icons.js';
 
 const STORE = 'kluriga-kartan';
-// Spelet låg tidigare i Passa flaggan. Rekord och stjärnor därifrån tas med.
+// Spelet låg tidigare i Passa flaggan. Rekordet därifrån tas med.
 const OLD_STORE = 'passa-flaggan:klur';
 const STOPS = 15; // landskap på Resan norrut
 const LIVES = 3;
-const ROUND = [1, 1, 2, 2, 3, 3, 4, 5]; // nivåerna i en fri omgång
 const TIME_MS = { choice: 40000, shapes: 40000, tiles: 75000, map: 50000, mapset: 60000 };
 const GUARD_MS = 450; // spärr så att ett dubbeltryck inte hoppar över facit
-const SNAP_PX = { landskap: 14, lake: 30, river: 30 };
 const ROUTE_FILL = '#ffe27a';
 
-const TWISTS = {
-  flip: 'Upp och ner!',
-  mirror: 'Spegelvänt!',
-  wobble: 'Jordbävning!',
-};
-// Ord med bara bokstäver tål allt. Sådant med siffror får bara skaka.
-const TWIST_ALL = ['baklanges', 'vokaltjuven', 'soppa'];
-const TWIST_SHAKE = ['kod', 'sen', 'rakna', 'flatan'];
-
-const star = (on, size = 18) =>
-  `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="${on ? 'var(--sun)' : '#ffffff'}" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/></svg>`;
-const stars = (n, size) => `<span class="klur-stars" role="img" aria-label="${n} av 3 stjärnor">${[0, 1, 2].map((i) => star(i < n, size)).join('')}</span>`;
 const PIECE =
   '<svg class="icon" width="76" height="76" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4a2.3 2.3 0 1 1 4 0h4v4a2.3 2.3 0 1 1 0 4v4H4z" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 
@@ -43,13 +31,13 @@ function loadSave() {
   try {
     const saved = localStorage.getItem(STORE) ?? localStorage.getItem(OLD_STORE);
     const { timer, ...rest } = JSON.parse(saved) ?? {};
-    return { tid: false, stars: {}, ...rest };
+    return { tid: false, ...rest };
   } catch {
-    return { tid: false, stars: {} };
+    return { tid: false };
   }
 }
 
-export function createKlur({ app, audio, flash, startConfetti, soundToggle, toggleSound, keepAwake }) {
+export function createKlur({ app, audio, flash, startConfetti, soundToggle, toggleSound, keepAwake, changed }) {
   const rng = Math.random;
   const save = loadSave();
   const seen = new Set(); // handskrivna kluringar som redan visats
@@ -57,7 +45,7 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
   let world = null;
   let loading = false;
   let failed = false;
-  let screen = 'hub'; // 'hub' | 'intro' | 'play' | 'done' | 'pussel'
+  let screen = 'hub'; // 'hub' | 'intro' | 'play' | 'done' | 'pussel' | 'passa'
   let run = null;
   let raf = 0;
   let last = 0;
@@ -89,7 +77,23 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
     },
   });
 
-  const typeMeta = (id) => TYPES.find((t) => t.id === id);
+  const passa = createPassa({
+    app,
+    getGeo: () => geo,
+    getWorld: () => world,
+    audio,
+    flash,
+    startConfetti,
+    soundToggle,
+    toggleSound,
+    keepAwake,
+    setScreen,
+    toHub: () => {
+      screen = 'hub';
+      render();
+      window.scrollTo(0, 0);
+    },
+  });
 
   async function loadData() {
     if (loading) return;
@@ -101,7 +105,10 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
       failed = true;
     }
     loading = false;
+    // En match som pågick när appen stängdes fortsätter där den var.
+    if (world && passa.restore()) screen = 'passa';
     render();
+    changed?.();
   }
 
   // ---------- Skärmar ----------
@@ -117,37 +124,31 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
       return;
     }
     if (screen === 'pussel') return pussel.render();
+    if (screen === 'passa') return passa.render();
     if (screen === 'hub') renderHub();
     else if (screen === 'intro') renderIntro();
     else if (screen === 'play') renderPlay();
     else renderDone();
   }
 
-  function tileGlyph(t) {
-    if (t.shape === 'sweden') {
-      return `<svg class="kshape" viewBox="0 0 760 1615" aria-hidden="true"><path d="${geo.sweden}" transform="rotate(180 380 807.5)" fill="var(--ink)"/></svg>`;
-    }
-    if (t.shape) return shapeSvg(geo.byId.get(t.shape).rings);
-    return esc(t.glyph);
-  }
-
   function renderHub() {
     const best = save.resa ?? 0;
-    const total = TYPE_IDS.reduce((n, id) => n + (save.stars[id] ?? 0), 0) + (save.stars.kaos ?? 0);
-    const tile = (id, title, blurb, color, glyph) => `
-      <button type="button" class="klur-tile" data-act="fri" data-type="${id}" style="--tile:${color}">
-        <span class="klur-glyph">${glyph}</span>
-        <span class="klur-tile-title">${esc(title)}</span>
-        <span class="klur-tile-blurb">${esc(blurb)}</span>
-        ${stars(save.stars[id] ?? 0, 16)}
-      </button>`;
     app.innerHTML = `
       <section class="screen klur-hub">
         <header class="logo">
           <span class="logo-icon">${icon.map(84)}</span>
           <h1>Kluriga kartan</h1>
-          <p class="tagline">Kluringar, pussel och en karta som har fått fnatt.</p>
+          <p class="tagline">En mobil, ett helt sällskap och en karta som har fått fnatt.</p>
         </header>
+        <button type="button" class="game-card klur-card passa" data-act="passa">
+          <span class="game-icon">${icon.bomb(76)}</span>
+          <span class="game-text">
+            <span class="game-title">Passa kartan</span>
+            <span class="game-desc">Lös kluringen och skicka bomben vidare innan den smäller.</span>
+            <span class="game-tag">Sällskapsspel för 2–8</span>
+          </span>
+        </button>
+        <h2 class="section-title klur-h">Spela själv</h2>
         <button type="button" class="game-card klur-card resa" data-act="resa">
           <span class="game-icon klur-mini"><svg viewBox="-40 -40 840 1695" aria-hidden="true">
             <path d="${geo.sweden}" fill="var(--paper)" stroke="var(--ink)" stroke-width="34" stroke-linejoin="round"/>
@@ -166,15 +167,6 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
             <span class="game-tag">Lugnt och pilligt</span>
           </span>
         </button>
-        <h2 class="section-title klur-h">Välj klurighet <span>8 frågor · ${total} av ${(TYPE_IDS.length + 1) * 3} stjärnor</span></h2>
-        <div class="klur-toggle" role="group" aria-label="Tid">
-          <button type="button" class="count ${save.tid ? 'on' : ''}" data-act="timer" data-v="1">Med tid</button>
-          <button type="button" class="count ${save.tid ? '' : 'on'}" data-act="timer" data-v="0">Utan tid</button>
-        </div>
-        <div class="klur-grid">
-          ${tile('kaos', 'Blandat kaos', 'Allt på en gång', 'var(--paper)', '?!#')}
-          ${TYPES.map((t) => tile(t.id, t.soft ?? t.title, t.blurb, t.color, tileGlyph(t))).join('')}
-        </div>
         ${soundToggle()}
         <details class="credits">
           <summary>Källor och licenser</summary>
@@ -227,85 +219,6 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
 
   const hearts = (n) =>
     `<span class="hearts" role="img" aria-label="${n} liv kvar">${Array.from({ length: LIVES }, (_, i) => icon.heart(i < n, 22)).join('')}</span>`;
-  const dots = (level) =>
-    `<span class="klur-level" role="img" aria-label="Nivå ${level} av 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= level ? 'on' : ''}"></i>`).join('')}</span>`;
-
-  function wordSize(text) {
-    const n = Math.max(...text.split(' ').map((s) => s.length), Math.ceil(text.length / 2));
-    return text.length <= 8 ? 2.7 : text.length <= 12 ? 2.1 : n <= 12 ? 1.8 : 1.5;
-  }
-
-  // Det man tittar på: ordet, meningen, skuggan … I facit byts en del ut.
-  function showHtml(p, revealed) {
-    const s = p.show;
-    const twist = run.twist && !revealed ? ` twist-${run.twist}` : '';
-    if (revealed && p.reveal?.sentence) {
-      const [i0, i1] = p.reveal.mark;
-      const t = p.reveal.sentence;
-      return `<p class="klur-text">${esc(t.slice(0, i0))}<mark>${esc(t.slice(i0, i1))}</mark>${esc(t.slice(i1))}</p>`;
-    }
-    if (revealed && p.reveal?.shape) {
-      return `<div class="silhouette-sticker klur-shape">${shapeSvg(geo.byId.get(p.reveal.shape).rings, { fill: 'var(--mint)', cls: 'outlined' })}</div>`;
-    }
-    if (revealed && p.reveal?.zoom) return `<div class="klur-mapbox square zoomout">${mapSvg(geo, p.reveal.map)}</div>`;
-    if (!s) return '';
-    if (s.kind === 'word') {
-      return `<div class="klur-word${s.small ? ' small' : ''}${twist}" style="font-size:${s.small ? 1.5 : wordSize(s.text)}rem">${esc(s.text)}</div>`;
-    }
-    if (s.kind === 'text') return `<p class="klur-text">${esc(s.text)}</p>`;
-    if (s.kind === 'parts') {
-      return `<div class="klur-parts">${s.parts
-        .map((x) => (x.clue ? `<span class="klur-part clue">${esc(x.clue)}</span>` : `<span class="klur-part lit">${esc(x.text)}</span>`))
-        .join('<span class="plus">+</span>')}</div>`;
-    }
-    if (s.kind === 'seq') {
-      return `<div class="klur-seq${twist}">${s.items.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}<span class="chip q">?</span></div>`;
-    }
-    if (s.kind === 'words') return `<div class="klur-words${twist}">${s.words.map((x) => `<span>${esc(x)}</span>`).join('')}</div>`;
-    if (s.kind === 'clues') return `<ul class="klur-clues">${s.clues.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
-    if (s.kind === 'shape') {
-      return `<div class="silhouette-sticker klur-shape">${shapeSvg(geo.byId.get(s.id).rings, { rot: s.rot, flip: s.flip })}</div>`;
-    }
-    if (s.kind === 'map') return `<div class="klur-mapbox square">${mapSvg(geo, s.map)}</div>`;
-    return '';
-  }
-
-  const mapShape = (map) => {
-    const c = map.crop ?? geo.view;
-    const ratio = (map.rot ?? 0) % 180 ? c[2] / c[3] : c[3] / c[2];
-    return ratio > 1.7 ? 'tallmap' : ratio > 1.25 ? 'highmap' : '';
-  };
-
-  function answerHtml(p) {
-    const a = p.answer;
-    if (a.kind === 'choice') {
-      const wordy = a.options.some((o) => o.length > 16);
-      return `<div class="answers names${wordy ? ' wordy' : ''}">${a.options
-        .map((o, i) => `<button type="button" class="answer" data-i="${i}">${esc(o)}</button>`)
-        .join('')}</div>`;
-    }
-    if (a.kind === 'shapes') {
-      return `<div class="answers names klur-shapes">${a.options
-        .map((o, i) => `<button type="button" class="answer" data-i="${i}" aria-label="Skugga ${i + 1}">${shapeSvg(geo.byId.get(o.id).rings, o)}</button>`)
-        .join('')}</div>`;
-    }
-    if (a.kind === 'tiles') {
-      let n = 0;
-      const slots = [...a.word].map((c) => (c === ' ' ? '<span class="gap"></span>' : `<button type="button" class="slot" data-slot="${n++}" aria-label="Ruta ${n}"></button>`)).join('');
-      return `
-        <div class="klur-slots${n > 8 ? ' many' : ''}">${slots}</div>
-        <div class="klur-tiles">${a.letters.map((c, i) => `<button type="button" class="ltile" data-tile="${i}">${c}</button>`).join('')}</div>
-        <div class="klur-row">
-          <button type="button" class="btn" data-act="clear">Sudda</button>
-          <button type="button" class="btn big lock" data-act="lock" disabled>Lås svar</button>
-        </div>`;
-    }
-    const need = a.kind === 'map' ? 1 : a.targets.length;
-    return `
-      <div class="klur-mapbox klur-pick ${mapShape(a.map)}">${mapSvg(geo, a.map)}</div>
-      <button type="button" class="btn big lock" data-act="lock" disabled>${need > 1 ? `Välj ${need} landskap` : 'Tryck på kartan'}</button>`;
-  }
-
   function progressHtml() {
     const here = run.route[run.idx];
     let text;
@@ -316,64 +229,39 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
       <p class="klur-where">${esc(text)}</p>`;
   }
 
-  function revealHtml(p) {
-    const a = p.answer;
-    let extra = '';
-    if (a.kind === 'map' || a.kind === 'mapset') {
-      const classes = { ...p.reveal.map.classes };
-      for (const id of [].concat(run.given ?? [])) classes[id] ??= 'wrong';
-      const map = { ...p.reveal.map, classes };
-      extra = `<div class="klur-mapbox ${mapShape(map)}">${mapSvg(geo, map)}</div>`;
-    }
-    const last = run.mode === 'resa' ? (run.right ? run.cleared >= STOPS : run.lives <= 0) : run.idx + 1 >= run.levels.length;
-    return `
-      <div class="klur-reveal ${run.right ? 'right' : 'wrong'}">
-        <p class="klur-verdict">${esc(run.verdict)}</p>
-        ${a.kind === 'mapset' ? '' : `<p class="klur-solution">${esc(p.solution)}</p>`}
-        <p class="klur-explain">${esc(p.explain)}</p>
-        ${extra}
-      </div>
-      ${run.mode === 'resa' ? progressHtml() : ''}
-      <button type="button" class="btn big" data-act="next">${last ? 'Se hur det gick' : 'Vidare'}</button>`;
-  }
-
   function renderPlay() {
     const p = run.puzzle;
-    const t = typeMeta(p.type);
     const revealed = run.phase === 'reveal';
-    const where =
-      run.mode === 'resa'
-        ? `<strong>Stopp ${run.idx + 1}</strong> av ${STOPS} · ${esc(run.route[run.idx])}`
-        : `<strong>${esc(run.title)}</strong> · ${run.idx + 1}/${run.levels.length}`;
+    const final = run.right ? run.cleared >= STOPS : run.lives <= 0;
     app.innerHTML = `
       <section class="screen klur-play is-${run.phase}" data-type="${p.type}">
         <header class="topbar">
-          <span class="holder">${where}</span>
-          ${run.mode === 'resa' ? hearts(run.lives) : `<span class="klur-score chip">${run.score} rätt</span>`}
+          <span class="holder"><strong>Stopp ${run.idx + 1}</strong> av ${STOPS} · ${esc(run.route[run.idx])}</span>
+          ${hearts(run.lives)}
           <button type="button" class="pause" data-act="quit" aria-label="Avsluta">${icon.close()}</button>
         </header>
         ${run.timed ? `<div class="klur-timer"><i style="transform:scaleX(${Math.max(0, run.left / run.total)})"></i></div>` : ''}
-        <div class="klur-stage">
-          <span class="cat-chip klur-chip" style="--cat:${t.color}">${esc(t.title)} ${dots(p.level)}</span>
-          ${run.twist && !revealed ? `<span class="klur-twist">${TWISTS[run.twist]}</span>` : ''}
-          <p class="klur-ask${p.ask.length > 70 ? ' long' : ''}">${esc(p.ask)}</p>
-          ${p.rule ? `<p class="klur-rule">${esc(p.rule)}</p>` : ''}
-          ${showHtml(p, revealed)}
-        </div>
-        <div class="klur-answer">${revealed ? revealHtml(p) : answerHtml(p)}</div>
+        <div class="klur-stage">${stageHtml(geo, p, { revealed, twist: run.twist })}</div>
+        <div class="klur-answer">${
+          revealed
+            ? `${verdictHtml(geo, p, { right: run.right, verdict: run.verdict, given: run.given })}
+               ${progressHtml()}
+               <button type="button" class="btn big" data-act="next">${final ? 'Se hur det gick' : 'Vidare'}</button>`
+            : answerHtml(geo, p)
+        }</div>
       </section>`;
     setScreen(revealed ? (run.right ? 'klur-right' : 'klur-wrong') : 'klur-play', null);
-    if (revealed && p.reveal?.zoom) zoomOut(app.querySelector('.zoomout svg'), p.reveal.from, p.reveal.map.crop);
+    if (revealed) startZoom(app, p);
+    else paintInput(geo, app, p, run.input);
   }
 
   function renderDone() {
     const r = run;
-    let body;
-    let win = false;
-    if (r.mode === 'resa') {
-      win = r.cleared >= STOPS;
-      const where = r.route[Math.min(r.cleared, STOPS - 1)];
-      body = `
+    const win = r.cleared >= STOPS;
+    const where = r.route[Math.min(r.cleared, STOPS - 1)];
+    app.innerHTML = `
+      <section class="screen center klur-done">
+        ${win ? '<canvas class="confetti"></canvas>' : ''}
         ${win ? icon.trophy(110) : ''}
         <p class="klur-big">${win ? 'Framme i Lappland!' : `Resan tog slut i ${esc(where)}`}</p>
         <div class="klur-duo">
@@ -384,56 +272,24 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
             <button type="button" class="btn big" data-act="resa">Ny resa</button>
             <button type="button" class="btn ghost" data-act="hub">Till menyn</button>
           </div>
-        </div>`;
-    } else {
-      win = r.stars === 3;
-      const cheer = ['Öva lite till, så sitter det.', 'Bra jobbat!', 'Riktigt bra!', 'Alla rätt. Briljant!'][r.stars];
-      body = `
-        <p class="klur-big">${esc(r.title)}</p>
-        ${stars(r.stars, 64)}
-        <p class="lead"><strong>${r.score} av ${r.levels.length}</strong> rätt</p>
-        <p class="hint">${cheer}</p>
-        <button type="button" class="btn big" data-act="again">En gång till</button>
-        <button type="button" class="btn ghost" data-act="hub">Till menyn</button>`;
-    }
-    app.innerHTML = `<section class="screen center klur-done">${win ? '<canvas class="confetti"></canvas>' : ''}${body}</section>`;
+        </div>
+      </section>`;
     if (win) startConfetti(app.querySelector('.confetti'));
     setScreen(win ? 'klur-win' : 'klur-hub', win ? 'vinnare' : 'meny');
-  }
-
-  // Zoomar ut från utsnittet till översikten.
-  function zoomOut(svg, from, to) {
-    if (!svg) return;
-    const t0 = performance.now();
-    const step = (now) => {
-      if (!svg.isConnected) return;
-      const k = Math.min(1, (now - t0) / 900);
-      const e = 1 - (1 - k) ** 3;
-      svg.setAttribute('viewBox', from.map((v, i) => (v + (to[i] - v) * e).toFixed(1)).join(' '));
-      if (k < 1) requestAnimationFrame(step);
-    };
-    svg.setAttribute('viewBox', from.join(' '));
-    requestAnimationFrame(step);
   }
 
   // ---------- Omgången ----------
 
   function prepareResa() {
-    run = { mode: 'resa', route: makeRoute(world, rng, STOPS) };
+    run = { route: makeRoute(world, rng, STOPS) };
     screen = 'intro';
     render();
   }
 
-  function startRun(mode, type) {
+  function startRun() {
     audio.unlock();
     keepAwake();
-    const base = { idx: 0, score: 0, bag: [], last: null, guard: 0 };
-    if (mode === 'resa') {
-      run = { ...base, mode, route: run.route, lives: LIVES, cleared: 0, timed: save.tid };
-    } else {
-      const title = type === 'kaos' ? 'Blandat kaos' : typeMeta(type).title;
-      run = { ...base, mode, type, title, levels: ROUND, timed: false };
-    }
+    run = { idx: 0, bag: [], last: null, guard: 0, route: run.route, lives: LIVES, cleared: 0, timed: save.tid };
     if (run.timed) audio.keepAlive();
     screen = 'play';
     newPuzzle();
@@ -442,14 +298,14 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
     if (run.timed) startLoop();
   }
 
+  // Alla sorter kommer en gång innan någon kommer igen.
   function nextType() {
-    if (run.mode === 'fri' && run.type !== 'kaos') return run.type;
     if (!run.bag.length) run.bag = shuffle(rng, TYPE_IDS.filter((id) => id !== run.last));
     return (run.last = run.bag.pop());
   }
 
   function newPuzzle() {
-    const level = run.mode === 'resa' ? Math.ceil((run.idx + 1) / 3) : run.levels[run.idx];
+    const level = Math.ceil((run.idx + 1) / 3);
     let puzzle = null;
     for (let tries = 0; tries < 5 && !puzzle; tries++) {
       try {
@@ -461,14 +317,9 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
     run.puzzle = puzzle;
     run.phase = 'ask';
     run.given = null;
-    run.sel = [];
-    run.slots = puzzle.answer.kind === 'tiles' ? Array(puzzle.answer.word.replace(/ /g, '').length).fill(-1) : null;
+    run.input = newInput(puzzle);
     run.frozen = false;
-    // Ibland blir frågan själv galen: upp och ner, spegelvänd eller skakig.
-    run.twist = null;
-    const wild = run.mode === 'resa' ? level >= 2 : run.type === 'kaos' && run.idx >= 2;
-    const fits = puzzle.show && (TWIST_ALL.includes(puzzle.type) || TWIST_SHAKE.includes(puzzle.type));
-    if (wild && fits && rng() < 0.4) run.twist = TWIST_ALL.includes(puzzle.type) ? pick(rng, Object.keys(TWISTS)) : 'wobble';
+    run.twist = level >= 2 ? twistFor(puzzle, rng) : null;
     if (run.timed) run.total = run.left = TIME_MS[puzzle.answer.kind];
   }
 
@@ -485,7 +336,6 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
     run.guard = performance.now() + GUARD_MS;
     run.verdict = right ? pick(rng, HURRA) : timedOut ? 'Tiden tog slut!' : pick(rng, AJDA);
     if (right) {
-      run.score++;
       audio.correct();
       flash('right', 'RÄTT!');
     } else {
@@ -496,10 +346,8 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
       }
       vibrate([60, 40, 120]);
     }
-    if (run.mode === 'resa') {
-      if (right) run.cleared = run.idx + 1;
-      else run.lives--;
-    }
+    if (right) run.cleared = run.idx + 1;
+    else run.lives--;
     renderPlay();
     app.querySelector('.klur-answer')?.scrollIntoView({ block: 'nearest' });
   }
@@ -520,12 +368,10 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
 
   function next() {
     if (!run || run.phase !== 'reveal' || performance.now() < run.guard) return;
-    if (run.mode === 'resa') {
-      if (run.right) {
-        if (run.cleared >= STOPS) return finish();
-        run.idx++;
-      } else if (run.lives <= 0) return finish();
-    } else if (++run.idx >= run.levels.length) return finish();
+    if (run.right) {
+      if (run.cleared >= STOPS) return finish();
+      run.idx++;
+    } else if (run.lives <= 0) return finish();
     newPuzzle();
     renderPlay();
     window.scrollTo(0, 0);
@@ -533,14 +379,8 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
 
   function finish() {
     audio.endMatch();
-    if (run.mode === 'resa') {
-      run.record = run.cleared > (save.resa ?? 0);
-      if (run.record) save.resa = run.cleared;
-    } else {
-      const share = run.score / run.levels.length;
-      run.stars = share === 1 ? 3 : share >= 0.75 ? 2 : share >= 0.5 ? 1 : 0;
-      save.stars[run.type] = Math.max(save.stars[run.type] ?? 0, run.stars);
-    }
+    run.record = run.cleared > (save.resa ?? 0);
+    if (run.record) save.resa = run.cleared;
     persist();
     screen = 'done';
     render();
@@ -581,36 +421,6 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
     raf = requestAnimationFrame(loop);
   }
 
-  // ---------- Svara med brickor och karta ----------
-
-  function paintTiles() {
-    const a = run.puzzle.answer;
-    app.querySelectorAll('.slot').forEach((el, j) => {
-      const t = run.slots[j];
-      el.textContent = t < 0 ? '' : a.letters[t];
-      el.classList.toggle('full', t >= 0);
-    });
-    app.querySelectorAll('.ltile').forEach((el, i) => (el.disabled = run.slots.includes(i)));
-    app.querySelector('.lock').disabled = run.slots.includes(-1);
-  }
-
-  function mapTap(ev, svg) {
-    const a = run.puzzle.answer;
-    const m = svg.querySelector('.kmap-g').getScreenCTM().inverse();
-    const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m);
-    const hit = hitTest(geo, [p.x, p.y], a.pick, SNAP_PX[a.pick] * Math.hypot(m.a, m.b), a.only ? new Set(a.only) : null);
-    if (!hit) return;
-    const need = a.kind === 'map' ? 1 : a.targets.length;
-    if (run.sel.includes(hit.id)) run.sel = run.sel.filter((x) => x !== hit.id);
-    else run.sel = [...run.sel, hit.id].slice(-need);
-    vibrate(8);
-    svg.querySelectorAll('.sel').forEach((el) => el.classList.remove('sel'));
-    for (const id of run.sel) svg.querySelector(`[data-k="${geo.byId.get(id).key}"]`)?.classList.add('sel');
-    const lock = app.querySelector('.lock');
-    lock.disabled = run.sel.length !== need;
-    lock.textContent = lock.disabled ? (need > 1 ? `${run.sel.length} av ${need} valda` : 'Tryck på kartan') : 'Lås svar';
-  }
-
   const actions = {
     retry() {
       failed = false;
@@ -632,9 +442,12 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
       persist();
       render();
     },
-    go: () => startRun('resa'),
-    fri: (t) => startRun('fri', t.dataset.type),
-    again: () => startRun('fri', run.type),
+    go: startRun,
+    passa() {
+      screen = 'passa';
+      passa.open();
+      window.scrollTo(0, 0);
+    },
     pussel() {
       screen = 'pussel';
       pussel.open();
@@ -655,39 +468,18 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
       actions.hub();
     },
     next,
-    clear() {
-      run.slots.fill(-1);
-      paintTiles();
-    },
-    lock() {
-      const a = run.puzzle.answer;
-      if (a.kind === 'tiles') answer(run.slots.map((i) => a.letters[i]).join(''));
-      else if (a.kind === 'map') answer(run.sel[0]);
-      else answer([...run.sel]);
-    },
   };
 
   app.addEventListener('click', (ev) => {
     if (!ev.target.isConnected) return;
-    const asking = screen === 'play' && run?.phase === 'ask' && !run.frozen;
-    const svg = ev.target.closest('.klur-pick svg');
-    if (svg) {
-      if (asking) mapTap(ev, svg);
-      return;
+    if (screen === 'passa') return passa.click(ev);
+    if (screen === 'play' && run?.phase === 'ask' && !run.frozen) {
+      const hit = answerClick(geo, app, run.puzzle, run.input, ev);
+      if (hit) return hit === true ? undefined : answer(hit.given);
     }
     const t = ev.target.closest('button');
     if (!t || t.disabled) return;
     if (t.classList.contains('sound')) return toggleSound();
-    if (t.classList.contains('answer')) return asking ? answer(Number(t.dataset.i)) : undefined;
-    if (t.dataset.tile !== undefined || t.dataset.slot !== undefined) {
-      if (!asking) return;
-      if (t.dataset.tile !== undefined) {
-        const free = run.slots.indexOf(-1);
-        if (free >= 0) run.slots[free] = Number(t.dataset.tile);
-      } else run.slots[Number(t.dataset.slot)] = -1;
-      vibrate(6);
-      return paintTiles();
-    }
     const act = t.dataset.act;
     if (!act) return;
     if (act.startsWith('pz-')) return pussel.click(act, t);
@@ -699,6 +491,7 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
     // Bakåt i webbläsaren. true = hanterat här, false = redan i menyn.
     back() {
       if (screen === 'pussel' && pussel.back()) return true;
+      if (screen === 'passa' && passa.back()) return true;
       if (screen === 'hub' || !geo) return false;
       if (screen === 'pussel') pussel.stop();
       stopRun();
@@ -707,8 +500,10 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
       return true;
     },
     // Mitt i en omgång? Då ska sidan inte laddas om för en uppdatering.
-    busy: () => screen === 'play' || (screen === 'pussel' && pussel.busy()),
+    busy: () => screen === 'play' || (screen === 'pussel' && pussel.busy()) || (screen === 'passa' && passa.busy()),
     // I menyn? Då går bakåt ut ur appen.
     home: () => screen === 'hub' || !geo,
+    // Appen göms eller stängs: en pågående match pausas och sparas.
+    sleep: () => passa.sleep(),
   };
 }

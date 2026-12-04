@@ -806,8 +806,19 @@ const MAKERS = { baklanges, vokaltjuven, soppa, flatan, kod, gomda, ordmatte, ga
 
 export const TYPE_IDS = TYPES.map((t) => t.id);
 
-// Sorter där frågan är ett ord eller en rad som tål att vändas på.
-export const TWISTABLE = ['baklanges', 'vokaltjuven', 'soppa', 'kod', 'sen', 'rakna'];
+// Ibland blir frågan själv galen: upp och ner, spegelvänd eller skakig.
+// Ord med bara bokstäver tål allt. Sådant med siffror får bara skaka.
+const TWIST_ALL = ['baklanges', 'vokaltjuven', 'soppa'];
+const TWIST_SHAKE = ['kod', 'sen', 'rakna', 'flatan'];
+export const TWISTS = ['flip', 'mirror', 'wobble'];
+
+export function twistFor(puzzle, rng = Math.random, chance = 0.4) {
+  if (!puzzle.show) return null;
+  const all = TWIST_ALL.includes(puzzle.type);
+  if (!all && !TWIST_SHAKE.includes(puzzle.type)) return null;
+  if (rng() >= chance) return null;
+  return all ? pick(rng, TWISTS) : 'wobble';
+}
 
 export function makePuzzle(world, type, level, rng = Math.random, seen = new Set()) {
   const lv = Math.min(5, Math.max(1, Math.round(level)));
