@@ -45,8 +45,8 @@ Det finns 16 sorters kluringar:
 | Felkartan | Någon har bytt plats på skyltarna |
 | Zoomen | Var är vi? Kartan är inzoomad |
 
-Tiden är påslagen från början (40–75 sekunder per kluring beroende på sort) och
-kan stängas av i menyn. På de svårare nivåerna skriver man svaret med
+Från början spelar man utan tid. Med tid påslagen i menyn har man 40–75
+sekunder per kluring beroende på sort. På de svårare nivåerna skriver man svaret med
 bokstavsbrickor i stället för att välja bland alternativ, och ibland vänds
 uppgiften upp och ner eller börjar skaka.
 
@@ -56,8 +56,8 @@ på varje nivå har exakt ett rätt svar. Gåtorna, ordmatten och de gömda orde
 är skrivna för hand i `js/klur-data.js`.
 
 Rekord, stjärnor och inställningar sparas bara i webbläsaren (localStorage).
-Spelet låg tidigare i Passa flaggan, och det som sparades där tas med första
-gången Kluriga kartan öppnas.
+Spelet låg tidigare i Passa flaggan, och rekord och stjärnor som sparades där
+tas med första gången Kluriga kartan öppnas.
 
 ## Ljud
 
