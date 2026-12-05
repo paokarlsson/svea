@@ -116,6 +116,21 @@ webbläsaren (localStorage). Kluringarna låg tidigare som ett eget spel i Passa
 flaggan, och rekordet på Resan norrut därifrån tas med första gången Kluriga
 kartan öppnas.
 
+## Tyck till
+
+Längst ner i menyn finns **Tyck till om spelet**, ett formulär för den som
+provspelar (först ut är vår systemtestare Vira, 10 år). Elva korta frågor: hur
+kul spelen var (ansikten 1–5 per spel), hur svåra kluringarna var, bästa och
+tråkigaste sorterna, bombens tempo, pusslets drag-och-släpp, ljudet, buggar
+och önskemål. Allt är frivilligt.
+
+Spelet har ingen server, så **Skicka svaren** gör om svaren till text och
+öppnar mobilens dela-meny (sms, mejl, chatt). Finns ingen dela-meny kopieras
+texten i stället, och går inte det heller visas den för att kopieras för
+hand. Längst ner i texten står datum, version, skärmstorlek, webbläsare och om
+spelet körs som hemskärmsapp, så att det går att leta fel. Svaren sparas i
+webbläsaren medan man fyller i, så inget försvinner om appen stängs.
+
 ## Ljud
 
 Ljudeffekterna syntetiseras med Web Audio API, bara musiken är ljudfiler. Det
@@ -159,6 +174,7 @@ versionen i `sw.js`. Båda ska checkas in. CI kontrollerar att de är aktuella.
 - `js/klur-data.js`: sorterna, orterna och de handskrivna kluringarna
 - `js/klur-map.js`: kartgeometri, träfftest och kartritning, utan DOM
 - `js/klur-pussel.js`: Sverigepusslet
+- `js/tyck.js`: Tyck till, formuläret för provspelare
 - `js/audio.js`: ljudmotorn (puls, effekter, smäll, musik) och vibration
 - `js/tempo.js`: pulsens tempo och finter
 - `sw.js`: service worker för offline-läge

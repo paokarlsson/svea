@@ -1,5 +1,5 @@
 // Genererad av scripts/build.mjs, redigera inte för hand.
-self.PRECACHE_VERSION = '4bfb0a270284';
+self.PRECACHE_VERSION = 'd47a8f595d89';
 self.PRECACHE_FILES = [
   "css/style.css",
   "data/sverige.json",
@@ -26,6 +26,7 @@ self.PRECACHE_FILES = [
   "js/passa.js",
   "js/random.js",
   "js/tempo.js",
+  "js/tyck.js",
   "ljud/meny.mp3",
   "ljud/vinnare.mp3",
   "manifest.webmanifest"
