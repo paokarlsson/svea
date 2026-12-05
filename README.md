@@ -119,10 +119,9 @@ kartan öppnas.
 ## Tyck till
 
 Längst ner i menyn finns **Tyck till om spelet**, ett formulär för den som
-provspelar (först ut är vår systemtestare Vira, 10 år). Elva korta frågor: hur
-kul spelen var (ansikten 1–5 per spel), hur svåra kluringarna var, bästa och
-tråkigaste sorterna, bombens tempo, pusslets drag-och-släpp, ljudet, buggar
-och önskemål. Allt är frivilligt.
+provspelar. Elva korta frågor: hur kul spelen var (ansikten 1–5 per spel), hur
+svåra kluringarna var, bästa och tråkigaste sorterna, bombens tempo, pusslets
+drag-och-släpp, ljudet, buggar och önskemål. Allt är frivilligt.
 
 Spelet har ingen server, så **Skicka svaren** gör om svaren till text och
 öppnar mobilens dela-meny (sms, mejl, chatt). Finns ingen dela-meny kopieras
