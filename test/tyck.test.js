@@ -36,12 +36,12 @@ test('räknar besvarade frågor', () => {
 });
 
 test('texten tar med alla frågor och svar', () => {
-  let a = { ...emptyAnswers(), namn: ' Vira ', bugg: 'Skåne försvann' };
+  let a = { ...emptyAnswers(), namn: ' Alex ', bugg: 'Skåne försvann' };
   a = choose(a, 'kul', 5, 'passa');
   a = choose(a, 'bast', 'detektiven');
   a = choose(a, 'bomb', 'fort');
   const text = summary(a, { date: '2026-12-05 10:00', screen: '390×844', installed: true, agent: 'Test' });
-  assert.match(text, /^Tyck till om Kluriga kartan\nFrån: Vira\nDatum: 2026-12-05 10:00/);
+  assert.match(text, /^Tyck till om Kluriga kartan\nFrån: Alex\nDatum: 2026-12-05 10:00/);
   for (const q of QUESTIONS) assert.ok(text.includes(q.title), q.title);
   for (const g of GAMES) assert.ok(text.includes(`- ${g.title}:`), g.title);
   assert.match(text, /Passa kartan: 🤩 Jättekul \(5 av 5\)/);

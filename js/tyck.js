@@ -92,7 +92,7 @@ export const QUESTIONS = [
 
 const byId = new Map(QUESTIONS.map((q) => [q.id, q]));
 
-export const emptyAnswers = () => ({ namn: 'Vira', kul: {}, bast: [], trakig: [] });
+export const emptyAnswers = () => ({ namn: '', kul: {}, bast: [], trakig: [] });
 
 // Tryck på ett alternativ. Ett andra tryck på samma tar bort valet.
 export function choose(answers, qid, value, row) {
@@ -260,7 +260,7 @@ export function createTyck({ app, startConfetti, setScreen, toHub }) {
           <p class="klur-big tyck-hello">${greeting()}</p>
           <p>Du är vår systemtestare. Berätta vad du tycker om spelet. Det finns inga fel svar, och allt du skriver hjälper oss att göra det bättre.</p>
           <label class="tyck-name">Vad heter du?
-            <input type="text" class="tyck-text" data-q="namn" value="${esc(answers.namn ?? '')}" autocomplete="given-name" maxlength="40">
+            <input type="text" class="tyck-text" data-q="namn" value="${esc(answers.namn ?? '')}" autocomplete="given-name" maxlength="40" placeholder="Skriv ditt namn">
           </label>
         </header>
         ${QUESTIONS.map((q, i) => questionHtml(q, answers, i + 1)).join('')}
