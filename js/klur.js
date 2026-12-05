@@ -7,6 +7,7 @@ import { buildWorld, makePuzzle, makeRoute, isRight, twistFor, TYPE_IDS } from '
 import { stageHtml, answerHtml, verdictHtml, startZoom, newInput, paintInput, answerClick } from './klur-view.js';
 import { createPussel } from './klur-pussel.js';
 import { createPassa } from './passa.js';
+import { createTyck, hubButton as tyckButton } from './tyck.js';
 import { esc } from './html.js';
 import { pick, shuffle } from './random.js';
 import { vibrate } from './audio.js';
@@ -45,7 +46,7 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
   let world = null;
   let loading = false;
   let failed = false;
-  let screen = 'hub'; // 'hub' | 'intro' | 'play' | 'done' | 'pussel' | 'passa'
+  let screen = 'hub'; // 'hub' | 'intro' | 'play' | 'done' | 'pussel' | 'passa' | 'tyck'
   let run = null;
   let raf = 0;
   let last = 0;
@@ -95,6 +96,17 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
     },
   });
 
+  const tyck = createTyck({
+    app,
+    startConfetti,
+    setScreen,
+    toHub: () => {
+      screen = 'hub';
+      render();
+      window.scrollTo(0, 0);
+    },
+  });
+
   async function loadData() {
     if (loading) return;
     loading = true;
@@ -125,6 +137,7 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
     }
     if (screen === 'pussel') return pussel.render();
     if (screen === 'passa') return passa.render();
+    if (screen === 'tyck') return tyck.render();
     if (screen === 'hub') renderHub();
     else if (screen === 'intro') renderIntro();
     else if (screen === 'play') renderPlay();
@@ -168,6 +181,7 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
           </span>
         </button>
         ${soundToggle()}
+        ${tyckButton()}
         <details class="credits">
           <summary>Källor och licenser</summary>
           <p>${esc(geo.attribution)}. Landskapens gränser, älvarna och sjöarna är förenklade.
@@ -433,6 +447,10 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
       window.scrollTo(0, 0);
     },
     resa: prepareResa,
+    tyck() {
+      screen = 'tyck';
+      tyck.open();
+    },
     reroute() {
       run.route = makeRoute(world, rng, STOPS);
       render();
@@ -473,6 +491,7 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
   app.addEventListener('click', (ev) => {
     if (!ev.target.isConnected) return;
     if (screen === 'passa') return passa.click(ev);
+    if (screen === 'tyck') return tyck.click(ev);
     if (screen === 'play' && run?.phase === 'ask' && !run.frozen) {
       const hit = answerClick(geo, app, run.puzzle, run.input, ev);
       if (hit) return hit === true ? undefined : answer(hit.given);
@@ -494,6 +513,7 @@ export function createKlur({ app, audio, flash, startConfetti, soundToggle, togg
       if (screen === 'passa' && passa.back()) return true;
       if (screen === 'hub' || !geo) return false;
       if (screen === 'pussel') pussel.stop();
+      if (screen === 'tyck') tyck.stop();
       stopRun();
       screen = 'hub';
       render();
