@@ -5,7 +5,7 @@ import { HURRA, AJDA } from './klur-data.js';
 import { mapSvg } from './klur-map.js';
 import { isRight } from './klur-puzzles.js';
 import { answerHtml, verdictHtml, newInput, paintInput, answerClick } from './klur-view.js';
-import { TOPICS, buildDeck, makeQuestion, grade, nextCard, extraCard, newSession, present, topicStats, nextDue, whenText } from './kort.js';
+import { TOPICS, buildDeck, makeQuestion, grade, nextCard, newSession, present, topicStats, warmup } from './kort.js';
 import { esc } from './html.js';
 import { pick } from './random.js';
 import { vibrate } from './audio.js';
@@ -19,9 +19,10 @@ function load() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE)) ?? {};
     const topics = (s.topics ?? []).filter((t) => TOPICS.some((x) => x.id === t));
-    return { cards: s.cards ?? {}, topics: topics.length ? topics : TOPICS.map((t) => t.id) };
+    // turn: antal besvarade kort hittills. day: dagen man senast pluggade.
+    return { cards: s.cards ?? {}, topics: topics.length ? topics : TOPICS.map((t) => t.id), turn: s.turn ?? 0, day: s.day ?? null };
   } catch {
-    return { cards: {}, topics: TOPICS.map((t) => t.id) };
+    return { cards: {}, topics: TOPICS.map((t) => t.id), turn: 0, day: null };
   }
 }
 
@@ -35,13 +36,15 @@ export const stackIcon = (size = 76) =>
     <circle cx="48" cy="63" r="4" fill="var(--coral)"/>
   </svg>`;
 
+const today = () => new Date().toDateString();
+
 const shapeOf = (crop) => (crop[3] / crop[2] > 1.7 ? 'tallmap' : crop[3] / crop[2] > 1.25 ? 'highmap' : '');
 
 export function createKort({ app, getGeo, getWorld, audio, flash, startConfetti, setScreen, toHub }) {
   const rng = Math.random;
   const save = load();
   let deck = null;
-  let view = 'start'; // 'start' | 'play' | 'paus' | 'klart'
+  let view = 'start'; // 'start' | 'play' | 'paus'
   let session = null;
   let run = null; // kortet som visas: { card, q, phase, input, right, given, verdict, note, guard }
 
@@ -61,17 +64,15 @@ export function createKort({ app, getGeo, getWorld, audio, flash, startConfetti,
   function render() {
     if (view === 'play') return renderPlay();
     if (view === 'paus') return renderPaus();
-    if (view === 'klart') return renderKlart();
     renderStart();
   }
 
   function renderStart() {
-    const now = Date.now();
     const on = topics();
     let due = 0;
     let fresh = 0;
     const rows = TOPICS.map((t) => {
-      const s = topicStats(getDeck(), save.cards, t.id, now);
+      const s = topicStats(getDeck(), save.cards, t.id, save.turn);
       if (on.has(t.id)) {
         due += s.due;
         fresh += s.fresh;
@@ -85,12 +86,12 @@ export function createKort({ app, getGeo, getWorld, audio, flash, startConfetti,
           <span class="kort-tinfo">${parts.join(' · ')}</span>
         </button>`;
     }).join('');
-    const go = due ? `Plugga! ${due} kort på tur` : fresh ? 'Plugga!' : 'Öva ändå';
+    const go = due ? `Plugga! ${due} kort på tur` : 'Plugga!';
     app.innerHTML = `
       <section class="screen kort-start">
         <button type="button" class="back" data-act="k-hub">‹ Tillbaka</button>
         <p class="klur-big">Pluggkort</p>
-        <p class="kort-lead">Svarar du fel kommer kortet snart igen. Kan du det kommer det tillbaka efter några dagar, sedan allt mer sällan.</p>
+        <p class="kort-lead">Svarar du fel kommer kortet snart igen. Kan du det kommer det tillbaka allt mer sällan. Plugga hur länge du vill, korten tar aldrig slut.</p>
         <div class="kort-topics" role="group" aria-label="Vad vill du plugga?">${rows}</div>
         <button type="button" class="btn big" data-act="k-go">${go}</button>
       </section>`;
@@ -114,7 +115,7 @@ export function createKort({ app, getGeo, getWorld, audio, flash, startConfetti,
     app.innerHTML = `
       <section class="screen klur-play kort-play is-${phase}" data-kind="${card.kind}">
         <header class="topbar">
-          <span class="holder"><strong>Kort ${session.turn + (revealed ? 0 : 1)}</strong> · ${session.right} rätt · ${session.wrong} fel</span>
+          <span class="holder"><strong>Kort ${session.count + (revealed ? 0 : 1)}</strong> · ${session.right} rätt · ${session.wrong} fel</span>
           <button type="button" class="pause" data-act="k-quit" aria-label="Sluta plugga">${icon.close()}</button>
         </header>
         <div class="klur-stage">
@@ -135,68 +136,53 @@ export function createKort({ app, getGeo, getWorld, audio, flash, startConfetti,
     if (!revealed) paintInput(geo, app, q, run.input);
   }
 
-  function summaryHtml() {
-    const now = Date.now();
+  // Hur många av korten i de valda ämnena man kan.
+  function knownCount() {
     const on = topics();
     let known = 0;
     let total = 0;
     for (const t of TOPICS) {
       if (!on.has(t.id)) continue;
-      const s = topicStats(getDeck(), save.cards, t.id, now);
+      const s = topicStats(getDeck(), save.cards, t.id, save.turn);
       known += s.known;
       total += s.total;
     }
-    return `<p class="lead">${session.right} rätt och ${session.wrong} fel.</p>
-      <p class="hint">Du kan ${known} av ${total} kort.</p>`;
+    return { known, total };
   }
 
+  // Pausen var 20:e kort. Kan man allt blir det fest.
   function renderPaus() {
+    const { known, total } = knownCount();
+    const all = known >= total;
     app.innerHTML = `
       <section class="screen center kort-paus">
-        ${stackIcon(110)}
-        <p class="klur-big">Bra kämpat!</p>
-        ${summaryHtml()}
+        ${all ? '<canvas class="confetti"></canvas>' : ''}
+        ${all ? icon.trophy(110) : stackIcon(110)}
+        <p class="klur-big">${all ? 'Du kan alla korten!' : 'Bra kämpat!'}</p>
+        <p class="lead">${session.right} rätt och ${session.wrong} fel.</p>
+        <p class="hint">${all ? 'Fortsätt gärna, så att de sitter kvar till provet.' : `Du kan ${known} av ${total} kort.`}</p>
         <button type="button" class="btn big" data-act="k-more">Fortsätt</button>
         <button type="button" class="btn ghost" data-act="k-start">Klar för nu</button>
       </section>`;
-    setScreen('klur-hub', 'meny');
-  }
-
-  function renderKlart() {
-    const due = nextDue(getDeck(), save.cards, topics(), Date.now());
-    app.innerHTML = `
-      <section class="screen center kort-klart">
-        <canvas class="confetti"></canvas>
-        ${icon.trophy(110)}
-        <p class="klur-big">Allt pluggat!</p>
-        ${session.turn ? summaryHtml() : ''}
-        <p class="hint">Inga fler kort är på tur${due ? `. Nästa kort kommer ${whenText(due, Date.now())}` : ''}.</p>
-        <button type="button" class="btn big" data-act="k-start">Klar för nu</button>
-        <button type="button" class="btn ghost" data-act="k-extra">Öva ändå</button>
-      </section>`;
-    startConfetti(app.querySelector('.confetti'));
-    setScreen('klur-win', 'vinnare');
+    if (all) startConfetti(app.querySelector('.confetti'));
+    setScreen(all ? 'klur-win' : 'klur-hub', all ? 'vinnare' : 'meny');
   }
 
   // ---------- Korten ----------
 
-  function nextOrStop() {
-    const now = Date.now();
-    let card = nextCard(getDeck(), save.cards, session, now, rng);
-    let early = false;
-    if (!card && session.extra) {
-      card = extraCard(getDeck(), save.cards, session);
-      early = !!card;
-    }
-    if (!card) {
-      view = 'klart';
-      render();
-      window.scrollTo(0, 0);
-      return;
-    }
+  // En ny omgång. Första gången en ny dag kommer de svagaste korten först.
+  function startSession() {
+    const on = topics();
+    const warm = save.day && save.day !== today() ? warmup(getDeck(), save.cards, on) : [];
+    session = newSession(save.topics, save.turn, warm);
+  }
+
+  function showNext() {
+    const card = nextCard(getDeck(), save.cards, session, rng);
+    if (!card) return toStart();
     present(session, card);
     const q = makeQuestion(getWorld(), card, rng);
-    run = { card, q, early, phase: 'ask', input: newInput(q), guard: 0 };
+    run = { card, q, phase: 'ask', input: newInput(q), guard: 0 };
     view = 'play';
     render();
     window.scrollTo(0, 0);
@@ -205,9 +191,10 @@ export function createKort({ app, getGeo, getWorld, audio, flash, startConfetti,
   function answer(given) {
     if (!run || run.phase !== 'ask') return;
     const right = isRight(run.q, given);
-    const now = Date.now();
-    const what = grade(save.cards, run.card, right, now, session, run.early);
-    const after = save.cards[run.card.id];
+    const what = grade(save.cards, run.card, right, session);
+    const gap = (save.cards[run.card.id].at ?? 0) - session.turn;
+    save.turn = session.turn;
+    save.day = today();
     persist();
     run.phase = 'reveal';
     run.right = right;
@@ -218,8 +205,9 @@ export function createKort({ app, getGeo, getWorld, audio, flash, startConfetti,
       wrong: 'Kortet kommer snart igen.',
       pair: 'Om en stund kommer samma sak åt andra hållet.',
       again: 'Kortet kommer en gång till om en stund, så att det sitter.',
-      both: `Nu kan du det åt båda hållen! Korten kommer tillbaka ${whenText(after.due, now)}.`,
-      known: run.early ? 'Bra repeterat!' : `Kortet kommer tillbaka ${whenText(after.due, now)}.`,
+      both: `Nu kan du det åt båda hållen! Korten kommer tillbaka om ungefär ${gap} kort.`,
+      known: `Kortet kommer tillbaka om ungefär ${gap} kort.`,
+      kept: 'Bra repeterat!',
     }[what];
     if (right) {
       audio.correct();
@@ -235,13 +223,13 @@ export function createKort({ app, getGeo, getWorld, audio, flash, startConfetti,
 
   function next() {
     if (!run || run.phase !== 'reveal' || performance.now() < run.guard) return;
-    if (session.turn % ROUND === 0) {
+    if (session.count % ROUND === 0) {
       view = 'paus';
       render();
       window.scrollTo(0, 0);
       return;
     }
-    nextOrStop();
+    showNext();
   }
 
   function toStart() {
@@ -267,18 +255,11 @@ export function createKort({ app, getGeo, getWorld, audio, flash, startConfetti,
       render();
     },
     'k-go'() {
-      const s = newSession(save.topics);
-      // Inget på tur och inget nytt: då blir det Öva ändå direkt.
-      s.extra = !nextCard(getDeck(), save.cards, s, Date.now(), rng);
       audio.unlock();
-      session = s;
-      nextOrStop();
+      startSession();
+      showNext();
     },
-    'k-more': nextOrStop,
-    'k-extra'() {
-      session.extra = true;
-      nextOrStop();
-    },
+    'k-more': showNext,
     'k-next': next,
     // Krysset frågar en gång till, så att ett feltryck inte avslutar.
     'k-quit'(t) {
@@ -292,7 +273,7 @@ export function createKort({ app, getGeo, getWorld, audio, flash, startConfetti,
         }, 2500);
         return;
       }
-      session.turn ? ((view = 'paus'), render()) : toStart();
+      session.count ? ((view = 'paus'), render()) : toStart();
     },
   };
 
@@ -322,12 +303,11 @@ export function createKort({ app, getGeo, getWorld, audio, flash, startConfetti,
     busy: () => view === 'play',
     // Hur det går, till kortet i menyn.
     status() {
-      const now = Date.now();
       let due = 0;
       let known = 0;
       let total = 0;
       for (const t of TOPICS) {
-        const s = topicStats(getDeck(), save.cards, t.id, now);
+        const s = topicStats(getDeck(), save.cards, t.id, save.turn);
         due += s.due;
         known += s.known;
         total += s.total;

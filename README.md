@@ -99,6 +99,12 @@ När man ska välja finns fyra alternativ (tre när svaret är en landsdel). Fel
 ligger närmast i ordningen från norr till söder. Kartan för landskapen är hela
 Sverige med vita landskap, som på papperet.
 
+Schemat räknar i besvarade kort, inte i dagar. En räknare går upp för varje
+svar och sparas mellan gångerna, och varje kort har ett nummer på räknaren när
+det är på tur. Den som pluggar mycket får repetitionerna tätare, och korten tar
+aldrig slut: finns inget på tur kommer det som står näst i kön. Det passar när
+man pluggar inför ett prov om några dagar.
+
 Landskap, sjöar och älvar har kort åt båda hållen: vad heter det markerade, och
 var ligger det? De två korten kontrollerar varandra. Varje kort ligger i en låda (0–6):
 
@@ -107,20 +113,22 @@ var ligger det? De två korten kontrollerar varandra. Varje kort ligger i en lå
 | Fel | Rätt svar visas, låda 0, kortet kommer igen efter 3 andra kort |
 | Rätt första gången | Kortet åt andra hållet kommer efter 10 andra kort. Kan man det också kan man båda (låda 2) |
 | Rätt första gången, inget kort åt andra hållet | Samma kort kommer igen efter 10 andra kort. Rätt då: låda 2 |
-| Fel på kontrollen | Båda korten övas igen, det missade efter 3 kort och det andra efter 4 |
-| Rätt efter ett fel | Låda 1, kortet kommer en gång till efter 4 andra kort |
-| Rätt i låda 1 eller mer | En låda upp, tillbaka om 1, 3, 7, 16 och sedan 35 dagar |
+| Fel på kontrollen | Det missade kortet kommer efter 3 kort, det andra efter 10 |
+| Rätt i övrigt | En låda upp. Kortet kommer tillbaka efter 10, 30, 80, 200, 500 och sedan 1000 kort |
+| Rätt på ett kunnat kort som kom före sin tur | Kortet stannar i sin låda |
 
 Kan man redan kortet åt andra hållet räknas ett nytt kort som kunnat direkt när
 man svarar rätt.
 
-Högst fem kort är under inlärning samtidigt (kort man har missat). Först när de
-sitter släpps nya kort in. Kort man kunde direkt och som bara väntar på sin
-kontroll räknas inte. Två kort om samma sak, som Var ligger Jämtland? och Vilket
-landskap är markerat? med Jämtland, kommer inte tätt efter varandra som nya, för
-då ger det ena bort det andra. Ett kort räknas som kunnat från låda 2. Efter 20
-kort blir det en paus. När inget är på tur kan man **Öva ändå**: då kommer de
-svagaste korten, och ett rätt svar flyttar inte upp ett kort som inte var på tur.
+Man glömmer med tiden även om räknaren står still. Därför börjar första
+omgången en ny dag med de 8 svagaste korten man har sett (lägst låda först).
+
+Högst fem missade kort övas samtidigt. Först när de sitter släpps nya kort in.
+Kort man kunde direkt och som bara väntar på sin kontroll räknas inte. Två kort
+om samma sak, som Var ligger Jämtland? och Vilket landskap är markerat? med
+Jämtland, kommer inte tätt efter varandra som nya, för då ger det ena bort det
+andra. Ett kort räknas som kunnat från låda 2. Efter 20 kort blir det en paus,
+och kan man alla korten i de valda ämnena blir det fest.
 
 Allt sparas i webbläsaren (localStorage). Schemat ligger i `js/kort.js` och
 testas i `test/kort.test.js`.

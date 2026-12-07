@@ -211,9 +211,11 @@ export function makeQuestion(world, card, rng = Math.random) {
 
 // ---------- Schemat ----------
 //
-// Varje kort ligger i en låda, box 0–6. Box 0 och 1 är kort man håller på att
-// lära sig: de kommer igen i samma omgång, efter några andra kort. Från box 2
-// räknas kortet som kunnat och kommer tillbaka efter allt fler dagar.
+// Schemat räknar i besvarade kort, inte i tid. En räknare (turn) går upp ett
+// steg för varje svar och sparas mellan gångerna. Varje kort har en låda
+// (box 0–6) och ett nummer (at): kortet är på tur när räknaren har nått dit.
+// Den som pluggar mycket får alltså repetitionerna tätare, och det tar aldrig
+// slut på kort.
 //
 // Landskap, sjöar och älvar har kort åt båda hållen: namn (vad heter det
 // markerade?) och peka (var ligger det?). De kontrollerar varandra.
@@ -225,181 +227,159 @@ export function makeQuestion(world, card, rng = Math.random) {
 //                             efter 10, och kan man det då kan man det.
 //                             Kan man redan kortet åt andra hållet kan man
 //                             det här direkt.
-//   Rätt efter ett fel svar   box 1, en gång till efter 4 andra kort.
-//   Rätt i box 1 eller mer    en låda upp och tillbaka om DAYS[box] dagar.
+//   Rätt i övrigt             en låda upp och tillbaka efter GAPS[box] kort.
+//   Rätt före sin tur         ett kunnat kort som kommer tidigare än tänkt
+//                             (för att inget annat fanns) stannar i sin låda.
+//
+// Första gången man pluggar en ny dag kommer de svagaste korten först
+// (warmup), eftersom man glömmer med tiden även om räknaren står still.
 
-export const DAYS = [0, 0, 1, 3, 7, 16, 35];
-export const AGAIN_AFTER = 3;
-export const LATER_AFTER = 4;
+export const GAPS = [3, 10, 30, 80, 200, 500, 1000];
+export const AGAIN_AFTER = GAPS[0];
 export const CHECK_AFTER = 10;
-export const MAX_LEARNING = 5; // så många kort åt gången lär man sig innan nya släpps in
+export const MAX_LEARNING = 5; // så många missade kort åt gången innan nya släpps in
 export const KNOWN_BOX = 2; // från den här lådan räknas kortet som kunnat
-const MAX_BOX = DAYS.length - 1;
-const DAY = 864e5;
-// Ett kort som ska komma om en dag ska gå att ta redan på morgonen, även om
-// man pluggade på kvällen.
-const EARLY = 8 * 3600e3;
-
-const dueAt = (box, now) => (DAYS[box] ? now + DAYS[box] * DAY - EARLY : now);
+export const WARMUP = 8; // så många svaga kort först en ny dag
+const MAX_BOX = GAPS.length - 1;
 
 // Kortet åt andra hållet: namn:Vänern ↔ peka:Vänern. null för de andra.
 export const siblingOf = (card) => (card.kind === 'namn' ? `peka:${card.item}` : card.kind === 'peka' ? `namn:${card.item}` : null);
 
-export const newSession = (topics) => ({ topics: new Set(topics), turn: 0, wait: new Map(), recent: [], right: 0, wrong: 0, extra: false });
+// turn: räknaren. warm: kort som ska komma först. count: svar den här gången.
+export const newSession = (topics, turn = 0, warm = []) => ({ topics: new Set(topics), turn, warm: [...warm], recent: [], count: 0, right: 0, wrong: 0 });
 
 // Kortet visas nu.
 export function present(session, card) {
   session.recent = [...session.recent.slice(-9), card.id];
 }
 
+// När kortet är på tur. En kontroll åt andra hållet har sitt nummer på
+// kortet den kontrollerar.
+function atOf(cards, card) {
+  const r = cards[card.id];
+  if (r) return r.at ?? 0;
+  return cards[siblingOf(card)]?.checkAt ?? 0;
+}
+
+const isCheck = (cards, card) => !cards[card.id] && !!cards[siblingOf(card)]?.pair;
+
 // Ett svar på ett kort. cards är alla sparade lägen och ändras här, även för
-// kortet åt andra hållet. session får veta när korten ska komma igen.
-// early: kortet var inte på tur (Öva ändå). Då flyttar ett rätt svar inte upp
-// det, men ett fel svar gör att det börjar om.
+// kortet åt andra hållet. Räknaren i session går upp ett steg.
 // Ger vad som hände:
 //   wrong   fel svar, kortet kommer snart igen
 //   pair    rätt första gången, kortet åt andra hållet kommer om en stund
-//   again   rätt, men kortet kommer en gång till
+//   again   rätt, men kortet kommer en gång till om en stund
 //   both    rätt på kontrollen, nu kan man båda korten
-//   known   rätt, kortet kommer tillbaka om några dagar
-export function grade(cards, card, right, now, session = null, early = false) {
+//   known   rätt, kortet kommer tillbaka efter cards[id].at − turn kort
+//   kept    rätt på ett kunnat kort som kom före sin tur
+export function grade(cards, card, right, session) {
   const id = card.id;
   const rec = cards[id];
-  const r = { box: 0, due: 0, right: 0, wrong: 0, ...rec };
-  delete r.pair;
-  delete r.probe;
+  const before = session.turn;
+  const turn = ++session.turn;
+  session.count = (session.count ?? 0) + 1;
+  if (right) session.right = (session.right ?? 0) + 1;
+  else session.wrong = (session.wrong ?? 0) + 1;
+  const { pair, probe, checkAt, due, ...r } = { box: 0, at: 0, right: 0, wrong: 0, ...rec };
   const sib = siblingOf(card);
   const other = sib && cards[sib];
-  const wait = (x, n) => session?.wait.set(x, session.turn + n);
-  const done = (x) => session?.wait.delete(x);
-  if (session) {
-    session.turn++;
-    if (right) session.right++;
-    else session.wrong++;
-  }
+  const known = (x) => ({ ...x, box: KNOWN_BOX, at: turn + GAPS[KNOWN_BOX] });
   if (!right) {
-    cards[id] = { ...r, box: 0, due: now, wrong: r.wrong + 1 };
-    wait(id, AGAIN_AFTER);
-    // Det var kontrollen: kortet åt andra hållet behöver också övas en gång till.
+    cards[id] = { ...r, box: 0, at: turn + AGAIN_AFTER, wrong: r.wrong + 1 };
+    // Det var kontrollen: kortet åt andra hållet behöver också övas igen.
     if (other?.pair) {
-      cards[sib] = { ...other, pair: undefined };
-      wait(sib, LATER_AFTER);
+      const { pair: _p, checkAt: _c, ...o } = other;
+      cards[sib] = { ...o, box: 1, at: turn + CHECK_AFTER };
     }
     return 'wrong';
   }
-  if (early && r.box >= KNOWN_BOX) {
-    cards[id] = { ...r, right: r.right + 1 };
-    return 'known';
-  }
+  r.right++;
   if (!rec) {
     if (other?.pair) {
-      cards[id] = { ...r, box: KNOWN_BOX, due: dueAt(KNOWN_BOX, now), right: 1 };
-      cards[sib] = { ...other, box: KNOWN_BOX, due: dueAt(KNOWN_BOX, now), pair: undefined };
-      done(id);
-      done(sib);
+      const { pair: _p, checkAt: _c, ...o } = other;
+      cards[id] = known(r);
+      cards[sib] = known(o);
       return 'both';
     }
     if (other && other.box >= KNOWN_BOX) {
-      cards[id] = { ...r, box: KNOWN_BOX, due: dueAt(KNOWN_BOX, now), right: 1 };
-      done(id);
+      cards[id] = known(r);
       return 'known';
     }
     if (sib && !other) {
-      cards[id] = { ...r, box: 1, due: now, right: 1, pair: true };
-      done(id);
-      wait(sib, CHECK_AFTER);
+      cards[id] = { ...r, box: 1, at: turn + CHECK_AFTER, pair: true, checkAt: turn + CHECK_AFTER };
       return 'pair';
     }
-    cards[id] = { ...r, box: 1, due: now, right: 1, probe: true };
-    wait(id, CHECK_AFTER);
+    cards[id] = { ...r, box: 1, at: turn + CHECK_AFTER, probe: true };
     return 'again';
+  }
+  if (r.box >= KNOWN_BOX && r.at > before) {
+    cards[id] = { ...r, at: turn + GAPS[r.box] };
+    return 'kept';
   }
   const box = Math.min(MAX_BOX, r.box + 1);
-  cards[id] = { ...r, box, due: dueAt(box, now), right: r.right + 1 };
-  if (box === 1) {
-    wait(id, LATER_AFTER);
-    return 'again';
-  }
-  done(id);
-  return 'known';
+  cards[id] = { ...r, box, at: turn + GAPS[box] };
+  return box < KNOWN_BOX ? 'again' : 'known';
 }
 
-// Nästa kort, eller null när inget är på tur. cards är de sparade lägena.
-//   1. Kort man håller på att lära sig, eller kontroller åt andra hållet,
-//      som har väntat färdigt.
-//   2. Kort som ska repeteras i dag, det som har väntat längst först.
-//   3. Ett nytt kort, om man inte redan lär sig MAX_LEARNING kort.
-//   4. Ett kort eller en kontroll som inte har väntat färdigt.
-//   5. Ett nytt kort ändå.
-// Ett kort som väntar på sin kontroll åt andra hållet (pair) visas inte själv.
-// Ett kort utan något åt andra hållet (probe) är sin egen kontroll.
-export function nextCard(deck, cards, session, now, rng = Math.random) {
+// De svagaste korten man har sett, för början av en ny dag: lägst låda först.
+export function warmup(deck, cards, topics, n = WARMUP) {
+  return deck
+    .filter((c) => topics.has(c.topic) && ((cards[c.id] && !cards[c.id].pair) || isCheck(cards, c)))
+    .map((c) => ({ c, box: cards[c.id]?.box ?? 1 }))
+    .filter((x) => x.box <= KNOWN_BOX)
+    .sort((a, b) => a.box - b.box || atOf(cards, a.c) - atOf(cards, b.c))
+    .slice(0, n)
+    .map((x) => x.c.id);
+}
+
+// Nästa kort. Det tar aldrig slut: finns inget på tur tas det som snart ska komma.
+//   0. Svaga kort i början av en ny dag.
+//   1. Kort som är på tur, det som har väntat längst först.
+//   2. Ett nytt kort, om man inte redan håller på med MAX_LEARNING missade kort.
+//   3. Ett missat kort som inte riktigt är på tur än.
+//   4. Ett nytt kort ändå.
+//   5. Det kort som står näst på tur.
+// Ett kort som väntar på sin kontroll åt andra hållet visas inte själv.
+export function nextCard(deck, cards, session, rng = Math.random) {
   const pool = deck.filter((c) => session.topics.has(c.topic));
   const last = session.recent[session.recent.length - 1];
+  const byId = new Map(pool.map((c) => [c.id, c]));
+  while (session.warm.length) {
+    const c = byId.get(session.warm.shift());
+    if (c && c.id !== last && !cards[c.id]?.pair) return c;
+  }
   const close = new Set(session.recent.slice(-6).map((id) => itemOf(id)));
-  const waitOf = (c) => session.wait.get(c.id) ?? -1;
-  const isCheck = (c) => !cards[c.id] && !!cards[siblingOf(c)]?.pair;
-  const learning = pool.filter((c) => cards[c.id] && cards[c.id].box < KNOWN_BOX && !cards[c.id].pair);
-  const queue = [...learning, ...pool.filter(isCheck)].filter((c) => c.id !== last).sort((a, b) => waitOf(a) - waitOf(b));
-  const ready = queue.find((c) => waitOf(c) <= session.turn);
-  if (ready) return ready;
-  const due = pool.filter((c) => cards[c.id]?.box >= KNOWN_BOX && cards[c.id].due <= now && c.id !== last).sort((a, b) => cards[a.id].due - cards[b.id].due);
-  if (due.length) return due[0];
-  const fresh = pool.filter((c) => !cards[c.id] && !isCheck(c));
+  const at = (c) => atOf(cards, c);
+  const scheduled = pool.filter((c) => c.id !== last && ((cards[c.id] && !cards[c.id].pair) || isCheck(cards, c))).sort((a, b) => at(a) - at(b));
+  const due = scheduled.find((c) => at(c) <= session.turn);
+  if (due) return due;
+  const fresh = pool.filter((c) => !cards[c.id] && !isCheck(cards, c));
   const spaced = fresh.filter((c) => !close.has(c.item));
-  // Kort man kunde direkt och som bara väntar på en kontroll räknas inte.
-  const busy = learning.filter((c) => !cards[c.id].probe).length;
-  if (busy < MAX_LEARNING && spaced.length) return pick(rng, spaced);
-  if (queue.length) return queue[0];
+  // Missade kort som man håller på att lära sig. Kort man kunde direkt och
+  // som bara väntar på en kontroll räknas inte.
+  const learns = (c) => cards[c.id] && cards[c.id].box < KNOWN_BOX && !cards[c.id].probe && !cards[c.id].pair;
+  const learning = scheduled.filter(learns);
+  if (pool.filter(learns).length < MAX_LEARNING && spaced.length) return pick(rng, spaced);
+  if (learning.length) return learning[0];
   if (spaced.length) return pick(rng, spaced);
   if (fresh.length) return pick(rng, fresh);
-  return null;
+  return scheduled[0] ?? byId.get(last) ?? null;
 }
 
 const itemOf = (id) => id.slice(id.indexOf(':') + 1);
 
-// Öva ändå: när inget är på tur tas de kort som snart ska komma, de svagaste först.
-export function extraCard(deck, cards, session) {
-  const close = new Set(session.recent.slice(-3).map((id) => itemOf(id)));
-  const seen = deck.filter((c) => session.topics.has(c.topic) && cards[c.id]);
-  const list = seen.filter((c) => !close.has(c.item)).length ? seen.filter((c) => !close.has(c.item)) : seen;
-  return list.sort((a, b) => cards[a.id].box - cards[b.id].box || cards[a.id].due - cards[b.id].due)[0] ?? null;
-}
-
 // Hur det går i ett ämne: antal kort, hur många man kan, hur många som är på
 // tur nu och hur många som är nya.
-export function topicStats(deck, cards, topic, now) {
+export function topicStats(deck, cards, topic, turn) {
   const list = deck.filter((c) => c.topic === topic);
   let known = 0;
   let due = 0;
   let fresh = 0;
   for (const c of list) {
     const r = cards[c.id];
-    if (!r) fresh++;
-    else if (r.box < KNOWN_BOX ? !r.pair : r.due <= now) due++;
+    if (!r && !isCheck(cards, c)) fresh++;
+    else if (!r?.pair && atOf(cards, c) <= turn) due++;
     if (r && r.box >= KNOWN_BOX) known++;
   }
   return { total: list.length, known, due, fresh };
-}
-
-// När nästa kort i de valda ämnena blir på tur, eller null om det finns nya kort.
-export function nextDue(deck, cards, topics, now) {
-  let first = Infinity;
-  for (const c of deck) {
-    if (!topics.has(c.topic)) continue;
-    const r = cards[c.id];
-    if (!r || r.box < KNOWN_BOX) return now;
-    first = Math.min(first, r.due);
-  }
-  return first === Infinity ? null : first;
-}
-
-// "om 3 timmar", "i morgon" …
-export function whenText(due, now) {
-  const h = (due - now) / 3600e3;
-  if (h <= 0) return 'nu';
-  if (h < 1) return `om ${Math.max(1, Math.round(h * 60))} minuter`;
-  if (h < 20) return `om ${Math.round(h)} ${Math.round(h) === 1 ? 'timme' : 'timmar'}`;
-  const d = Math.round(h / 24);
-  return d <= 1 ? 'i morgon' : `om ${d} dagar`;
 }

@@ -1326,13 +1326,11 @@ body[data-screen='klur-wrong'] {
   stroke-width: 0.18em;
 }
 
-.kort-paus,
-.kort-klart {
+.kort-paus {
   gap: 14px;
 }
 
-.kort-paus .btn.big,
-.kort-klart .btn.big {
+.kort-paus .btn.big {
   min-height: 60px;
 }
 
