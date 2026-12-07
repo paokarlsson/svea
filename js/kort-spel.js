@@ -5,7 +5,7 @@ import { HURRA, AJDA } from './klur-data.js';
 import { mapSvg } from './klur-map.js';
 import { isRight } from './klur-puzzles.js';
 import { answerHtml, verdictHtml, newInput, paintInput, answerClick } from './klur-view.js';
-import { TOPICS, buildDeck, makeQuestion, grade, nextCard, extraCard, newSession, present, topicStats, nextDue, whenText, KNOWN_BOX } from './kort.js';
+import { TOPICS, buildDeck, makeQuestion, grade, nextCard, extraCard, newSession, present, topicStats, nextDue, whenText } from './kort.js';
 import { esc } from './html.js';
 import { pick } from './random.js';
 import { vibrate } from './audio.js';
@@ -206,19 +206,21 @@ export function createKort({ app, getGeo, getWorld, audio, flash, startConfetti,
     if (!run || run.phase !== 'ask') return;
     const right = isRight(run.q, given);
     const now = Date.now();
-    const before = save.cards[run.card.id];
-    const after = grade(before, right, now, session, run.early);
-    save.cards[run.card.id] = after;
+    const what = grade(save.cards, run.card, right, now, session, run.early);
+    const after = save.cards[run.card.id];
     persist();
     run.phase = 'reveal';
     run.right = right;
     run.given = given;
     run.guard = performance.now() + GUARD_MS;
     run.verdict = right ? pick(rng, HURRA) : pick(rng, AJDA);
-    if (!right) run.note = 'Kortet kommer snart igen.';
-    else if (after.box < KNOWN_BOX) run.note = 'Kortet kommer en gång till, så att det sitter.';
-    else if (run.early && before?.box >= KNOWN_BOX) run.note = 'Bra repeterat!';
-    else run.note = `Kortet kommer tillbaka ${whenText(after.due, now)}.`;
+    run.note = {
+      wrong: 'Kortet kommer snart igen.',
+      pair: 'Om en stund kommer samma sak åt andra hållet.',
+      again: 'Kortet kommer en gång till om en stund, så att det sitter.',
+      both: `Nu kan du det åt båda hållen! Korten kommer tillbaka ${whenText(after.due, now)}.`,
+      known: run.early ? 'Bra repeterat!' : `Kortet kommer tillbaka ${whenText(after.due, now)}.`,
+    }[what];
     if (right) {
       audio.correct();
       flash('right', 'RÄTT!');

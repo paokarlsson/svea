@@ -99,17 +99,24 @@ När man ska välja finns fyra alternativ (tre när svaret är en landsdel). Fel
 ligger närmast i ordningen från norr till söder. Kartan för landskapen är hela
 Sverige med vita landskap, som på papperet.
 
-Svarar man fel visas rätt svar, och kortet kommer igen efter tre andra kort.
-Varje kort ligger i en låda (0–6):
+Landskap, sjöar och älvar har kort åt båda hållen: vad heter det markerade, och
+var ligger det? De två korten kontrollerar varandra. Varje kort ligger i en låda (0–6):
 
 | Svar | Vad som händer |
 | --- | --- |
-| Fel | Låda 0, kortet kommer igen efter 3 andra kort |
-| Rätt i låda 0 | Låda 1, kortet kommer en gång till efter 4 andra kort |
+| Fel | Rätt svar visas, låda 0, kortet kommer igen efter 3 andra kort |
+| Rätt första gången | Kortet åt andra hållet kommer efter 10 andra kort. Kan man det också kan man båda (låda 2) |
+| Rätt första gången, inget kort åt andra hållet | Samma kort kommer igen efter 10 andra kort. Rätt då: låda 2 |
+| Fel på kontrollen | Båda korten övas igen, det missade efter 3 kort och det andra efter 4 |
+| Rätt efter ett fel | Låda 1, kortet kommer en gång till efter 4 andra kort |
 | Rätt i låda 1 eller mer | En låda upp, tillbaka om 1, 3, 7, 16 och sedan 35 dagar |
 
-Högst fem kort är under inlärning (låda 0–1) samtidigt. Först när de sitter
-släpps nya kort in. Två kort om samma sak, som Var ligger Jämtland? och Vilket
+Kan man redan kortet åt andra hållet räknas ett nytt kort som kunnat direkt när
+man svarar rätt.
+
+Högst fem kort är under inlärning samtidigt (kort man har missat). Först när de
+sitter släpps nya kort in. Kort man kunde direkt och som bara väntar på sin
+kontroll räknas inte. Två kort om samma sak, som Var ligger Jämtland? och Vilket
 landskap är markerat? med Jämtland, kommer inte tätt efter varandra som nya, för
 då ger det ena bort det andra. Ett kort räknas som kunnat från låda 2. Efter 20
 kort blir det en paus. När inget är på tur kan man **Öva ändå**: då kommer de

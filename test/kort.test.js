@@ -17,8 +17,10 @@ import {
   topicStats,
   nextDue,
   whenText,
+  siblingOf,
   AGAIN_AFTER,
   LATER_AFTER,
+  CHECK_AFTER,
   MAX_LEARNING,
   KNOWN_BOX,
 } from '../js/kort.js';
@@ -127,7 +129,9 @@ test('landsdelarna stämmer med kartan och boken', () => {
 
 // ---------- Schemat ----------
 
-// Spelar n kort. answer(card) avgör om svaret blir rätt. Ger korten i ordning.
+const byId = (id) => deck.find((c) => c.id === id);
+
+// Spelar n kort. answer(card, i) avgör om svaret blir rätt. Ger korten i ordning.
 function play(cards, session, n, answer, now = 0, rng = seeded(3)) {
   const shown = [];
   for (let i = 0; i < n; i++) {
@@ -135,7 +139,7 @@ function play(cards, session, n, answer, now = 0, rng = seeded(3)) {
     if (!card) break;
     present(session, card);
     shown.push(card.id);
-    cards[card.id] = grade(cards[card.id], answer(card, i), now, session);
+    grade(cards, card, answer(card, i), now, session);
   }
   return shown;
 }
@@ -155,38 +159,78 @@ test('ett kort man missar kommer igen efter tre andra kort', () => {
   assert.equal(cards[missed].wrong, 1);
 });
 
-test('ett nytt kort kommer en gång till samma omgång, sedan i morgon', () => {
+test('kan man ett kort direkt kommer kortet åt andra hållet efter tio kort, och sedan kan man båda', () => {
+  const cards = {};
+  const s = newSession(['landskap']);
+  const shown = play(cards, s, 40, () => true);
+  const first = byId(shown[0]);
+  const sib = siblingOf(first);
+  assert.equal(shown.indexOf(sib), CHECK_AFTER + 1, shown.join(' '));
+  assert.equal(shown.indexOf(first.id, 1), -1, 'kortet självt kommer inte igen samma omgång');
+  assert.equal(cards[first.id].box, KNOWN_BOX);
+  assert.equal(cards[sib].box, KNOWN_BOX);
+  assert.ok(!cards[first.id].pair);
+  assert.ok(cards[first.id].due > 0.5 * DAY && cards[first.id].due <= DAY);
+  // Varje kort visas bara en gång när man kan allt direkt.
+  assert.equal(new Set(shown).size, shown.length);
+});
+
+test('kort utan något åt andra hållet kommer själva igen efter tio kort', () => {
+  const cards = {};
+  const s = newSession(['landsdelar', 'fakta']);
+  const shown = play(cards, s, 30, () => true);
+  assert.equal(shown.indexOf(shown[0], 1), CHECK_AFTER + 1, shown.join(' '));
+  assert.equal(cards[shown[0]].box, KNOWN_BOX);
+});
+
+test('missar man kontrollen övas båda korten igen', () => {
   const cards = {};
   const s = newSession(['sjoar']);
-  const shown = play(cards, s, 60, () => true);
-  assert.equal(shown.length, 36, 'två gånger var för 18 kort');
-  const first = shown[0];
-  assert.equal(shown.indexOf(first, 1), LATER_AFTER + 1, shown.join(' '));
-  assert.equal(cards[first].box, KNOWN_BOX);
-  assert.ok(cards[first].due > 0.5 * DAY && cards[first].due <= DAY);
-  // Allt i ämnet är kunnat, och inget är på tur förrän i morgon.
-  assert.equal(nextCard(deck, cards, newSession(['sjoar']), 0), null);
-  assert.ok(nextCard(deck, cards, newSession(['sjoar']), DAY));
+  const a = byId('namn:Vänern');
+  present(s, a);
+  assert.equal(grade(cards, a, true, 0, s), 'pair');
+  assert.ok(cards['namn:Vänern'].pair);
+  const b = byId('peka:Vänern');
+  present(s, b);
+  assert.equal(grade(cards, b, false, 0, s), 'wrong');
+  assert.equal(cards['peka:Vänern'].box, 0);
+  assert.equal(cards['namn:Vänern'].box, 1);
+  assert.ok(!cards['namn:Vänern'].pair);
+  assert.equal(s.wait.get('peka:Vänern'), s.turn + AGAIN_AFTER);
+  assert.equal(s.wait.get('namn:Vänern'), s.turn + LATER_AFTER);
+});
+
+test('kan man redan kortet åt andra hållet kan man det nya direkt', () => {
+  const cards = { 'peka:Siljan': { box: 3, due: 5 * DAY, right: 2, wrong: 0 } };
+  assert.equal(grade(cards, byId('namn:Siljan'), true, 0), 'known');
+  assert.equal(cards['namn:Siljan'].box, KNOWN_BOX);
+});
+
+test('en kontroll som väntar från förra gången kommer först nästa gång', () => {
+  const cards = { 'namn:Hornavan': { box: 1, due: 0, right: 1, wrong: 0, pair: true } };
+  const card = nextCard(deck, cards, newSession(['sjoar']), 0);
+  assert.equal(card.id, 'peka:Hornavan');
+  assert.deepEqual(topicStats(deck, cards, 'sjoar', 0).due, 0);
 });
 
 test('aldrig fler än fem kort att lära sig åt gången, och syskonkort hålls isär', () => {
   const cards = {};
   const s = newSession(TOPICS.map((t) => t.id));
   const rng = seeded(9);
-  const shown = play(cards, s, 200, () => rng() < 0.6, 0, rng);
-  assert.equal(shown.length, 200);
-  for (let i = 1; i < shown.length; i++) assert.notEqual(shown[i], shown[i - 1], 'samma kort två gånger i rad');
-  // Räkna kort i inlärning efter varje steg.
-  const replay = {};
-  const s2 = newSession(TOPICS.map((t) => t.id));
-  const rng2 = seeded(9);
   const r2 = seeded(3);
-  for (let i = 0; i < 200; i++) {
-    const card = nextCard(deck, replay, s2, 0, r2);
-    present(s2, card);
-    const before = Object.values(replay).filter((r) => r.box < KNOWN_BOX).length;
-    if (!replay[card.id]) assert.ok(before < MAX_LEARNING, `nytt kort med ${before} i inlärning`);
-    replay[card.id] = grade(replay[card.id], rng2() < 0.6, 0, s2);
+  const shown = [];
+  for (let i = 0; i < 300; i++) {
+    const card = nextCard(deck, cards, s, 0, r2);
+    assert.ok(card);
+    present(s, card);
+    const learning = Object.values(cards).filter((r) => r.box < KNOWN_BOX && !r.pair && !r.probe).length;
+    const isNew = !cards[card.id] && !cards[siblingOf(card)]?.pair;
+    if (isNew) assert.ok(learning < MAX_LEARNING, `nytt kort med ${learning} i inlärning`);
+    if (i) assert.notEqual(card.id, shown[i - 1], 'samma kort två gånger i rad');
+    // Ett kort som väntar på sin kontroll visas inte.
+    assert.ok(!cards[card.id]?.pair, card.id);
+    shown.push(card.id);
+    grade(cards, card, rng() < 0.6, 0, s);
   }
   // Kort om samma sak kommer aldrig som nya direkt efter varandra.
   const item = (id) => id.slice(id.indexOf(':') + 1);
@@ -194,7 +238,7 @@ test('aldrig fler än fem kort att lära sig åt gången, och syskonkort hålls 
   for (let i = 0; i < shown.length; i++) {
     if (!seen.has(shown[i])) {
       for (const prev of shown.slice(Math.max(0, i - 3), i)) {
-        if (item(prev) === item(shown[i])) assert.fail(`${prev} och ${shown[i]} kom tätt`);
+        if (item(prev) === item(shown[i]) && !seen.has(siblingOf(byId(shown[i])))) assert.fail(`${prev} och ${shown[i]} kom tätt`);
       }
     }
     seen.add(shown[i]);
@@ -202,27 +246,30 @@ test('aldrig fler än fem kort att lära sig åt gången, och syskonkort hålls 
 });
 
 test('rätt svar ger allt längre tid till nästa gång, fel svar börjar om', () => {
-  let r;
+  const card = byId('del:Uppland');
+  const cards = {};
   let now = 0;
   const gaps = [];
   for (let i = 0; i < 7; i++) {
-    r = grade(r, true, now);
-    gaps.push(Math.round((r.due - now) / DAY));
-    now = r.due;
+    grade(cards, card, true, now);
+    gaps.push(Math.round((cards[card.id].due - now) / DAY));
+    now = cards[card.id].due;
   }
   assert.deepEqual(gaps, [0, 1, 3, 7, 16, 35, 35]);
-  r = grade(r, false, now);
-  assert.equal(r.box, 0);
-  assert.equal(r.due, now);
+  grade(cards, card, false, now);
+  assert.equal(cards[card.id].box, 0);
+  assert.equal(cards[card.id].due, now);
 });
 
 test('Öva ändå flyttar inte upp ett kort som inte var på tur', () => {
   const r = { box: 3, due: 5 * DAY, right: 2, wrong: 0 };
-  assert.equal(grade(r, true, 0, null, true).box, 3);
-  assert.equal(grade(r, false, 0, null, true).box, 0);
   const cards = { 'peka:Vänern': r, 'namn:Vänern': { ...r, box: 2 } };
+  grade(cards, byId('peka:Vänern'), true, 0, null, true);
+  assert.equal(cards['peka:Vänern'].box, 3);
   const s = newSession(['sjoar']);
   assert.equal(extraCard(deck, cards, s).id, 'namn:Vänern');
+  grade(cards, byId('peka:Vänern'), false, 0, null, true);
+  assert.equal(cards['peka:Vänern'].box, 0);
 });
 
 test('statistik och när nästa kort kommer', () => {
