@@ -6,7 +6,8 @@ har ställts på huvudet.
 
 Allt handlar om de 25 landskapen, 14 älvar, 9 sjöar och 72 orter. De flesta
 frågorna är kluringar där man ska lista ut svaret. I Sjöar och älvar,
-Landsdelar och Orter får man också visa vad man kan om kartan.
+Landsdelar och Orter får man också visa vad man kan om kartan. Den som vill
+plugga själv inför ett prov har Pluggkort.
 
 Spelet är en installerbar webbapp utan konton eller server, och fungerar helt
 offline när det har öppnats en gång. Det ligger på
@@ -79,16 +80,43 @@ trappan kluringarna ligger:
 | Normal | 1–4 | 4 |
 | Nörd | 2–5 | 4 |
 
-## Spela själv
+## Pluggkort
 
-- **Resan norrut:** 15 stopp längs en slumpad väg genom grannlandskap från
-  Skåne till Lappland. Varje stopp är en kluring, och de blir svårare ju längre
-  norrut man kommer. Fel svar kostar ett av tre liv. Från början spelar man
-  utan tid. Med tid påslagen har man 40–75 sekunder per kluring beroende på
-  sort. Rekordet sparas på mobilen.
-- **Sverigepusslet:** dra landskapen på plats i Götaland, Svealand, Norrland
-  eller hela Sverige. Gränserna kan döljas, och i galet läge ligger bitarna
-  vridna och snurras med ett tryck. Bästa tiden sparas.
+Frågekort med spaced repetition, gjorda efter skolans papper om Sveriges
+landskap, landsdelar, sjöar och älvar (PULS SO åk 4). 136 kort i fem ämnen,
+som kryssas i på startskärmen:
+
+| Ämne | Kort |
+| --- | --- |
+| Landskap | Var ligger Jämtland? Tryck på kartan. Vilket landskap är markerat? (25 + 25) |
+| Landsdelar | I vilken landsdel ligger Gästrikland? (25) |
+| Sjöar | Var ligger Siljan? Tryck på sjön. Vilken sjö är markerad? (9 + 9) |
+| Älvar | Var rinner Ljusnan? Tryck på älven. Vilken älv är markerad? (14 + 14) |
+| Fakta om Sverige | Landsdelarna, huvudstaden, 25 landskap och 290 kommuner (15) |
+
+När man ska välja finns fyra alternativ (tre när svaret är en landsdel). Felsvaren
+är troliga: grannlandskap och landskap som ligger nära, eller sjöar och älvar som
+ligger närmast i ordningen från norr till söder. Kartan för landskapen är hela
+Sverige med vita landskap, som på papperet.
+
+Svarar man fel visas rätt svar, och kortet kommer igen efter tre andra kort.
+Varje kort ligger i en låda (0–6):
+
+| Svar | Vad som händer |
+| --- | --- |
+| Fel | Låda 0, kortet kommer igen efter 3 andra kort |
+| Rätt i låda 0 | Låda 1, kortet kommer en gång till efter 4 andra kort |
+| Rätt i låda 1 eller mer | En låda upp, tillbaka om 1, 3, 7, 16 och sedan 35 dagar |
+
+Högst fem kort är under inlärning (låda 0–1) samtidigt. Först när de sitter
+släpps nya kort in. Två kort om samma sak, som Var ligger Jämtland? och Vilket
+landskap är markerat? med Jämtland, kommer inte tätt efter varandra som nya, för
+då ger det ena bort det andra. Ett kort räknas som kunnat från låda 2. Efter 20
+kort blir det en paus. När inget är på tur kan man **Öva ändå**: då kommer de
+svagaste korten, och ett rätt svar flyttar inte upp ett kort som inte var på tur.
+
+Allt sparas i webbläsaren (localStorage). Schemat ligger i `js/kort.js` och
+testas i `test/kort.test.js`.
 
 ## Kluringarna
 
@@ -111,17 +139,15 @@ på kartan. En ort räknas bara som fel svar på en sjöfråga om den ligger min
 från Mälaren. Stockholm och Göteborg ligger i två landskap var och finns
 därför inte med i frågor om landskap.
 
-Spelare, valda sorter, pågående match, rekord och inställningar sparas bara i
-webbläsaren (localStorage). Kluringarna låg tidigare som ett eget spel i Passa
-flaggan, och rekordet på Resan norrut därifrån tas med första gången Kluriga
-kartan öppnas.
+Spelare, valda sorter, pågående match, pluggkorten och inställningar sparas
+bara i webbläsaren (localStorage).
 
 ## Tyck till
 
 Längst ner i menyn finns **Tyck till om spelet**, ett formulär för den som
 provspelar. Elva korta frågor: hur kul spelen var (ansikten 1–5 per spel), hur
-svåra kluringarna var, bästa och tråkigaste sorterna, bombens tempo, pusslets
-drag-och-släpp, ljudet, buggar och önskemål. Allt är frivilligt.
+svåra kluringarna var, bästa och tråkigaste sorterna, bombens tempo, hur ofta
+pluggkorten kom tillbaka, ljudet, buggar och önskemål. Allt är frivilligt.
 
 Spelet har ingen server, så **Skicka svaren** gör om svaren till text och
 öppnar mobilens dela-meny (sms, mejl, chatt). Finns ingen dela-meny kopieras
@@ -167,12 +193,13 @@ versionen i `sw.js`. Båda ska checkas in. CI kontrollerar att de är aktuella.
 - `js/game.js`: spelmotorn för Passa kartan (faser, bomb, liv, frikort, nivåer), utan DOM
 - `js/order.js`: turordningen
 - `js/passa.js`: skärmarna i Passa kartan (startskärm, överlämning, smäll, vinnare)
-- `js/klur.js`: menyn och Resan norrut
+- `js/klur.js`: menyn
 - `js/klur-view.js`: det spelen ritar kluringar med (uppgift, svarsdel, facit)
 - `js/klur-puzzles.js`: bygger kluringarna och rättar svaren, utan DOM
 - `js/klur-data.js`: sorterna, orterna och de handskrivna kluringarna
 - `js/klur-map.js`: kartgeometri, träfftest och kartritning, utan DOM
-- `js/klur-pussel.js`: Sverigepusslet
+- `js/kort.js`: pluggkorten och schemat för när de kommer igen, utan DOM
+- `js/kort-spel.js`: skärmarna i Pluggkort
 - `js/tyck.js`: Tyck till, formuläret för provspelare
 - `js/audio.js`: ljudmotorn (puls, effekter, smäll, musik) och vibration
 - `js/tempo.js`: pulsens tempo och finter
@@ -189,7 +216,8 @@ vid push till `main`. Det kräver att **Settings → Pages → Source** står p�
 ## Kända begränsningar
 
 - Spelet är provspelat i en mobilstor webbläsare med mus, inte på en riktig
-  pekskärm. Pusslets drag-och-släpp är det som mest behöver provas där.
+  pekskärm. Att trycka på små landskap som Blekinge och Öland på hela
+  Sverigekartan i Pluggkort är det som mest behöver provas där.
 - Bombens tider och straffet för fel svar är valda på känn och inte provade
   med ett riktigt sällskap. De står i `RULES` i `js/game.js`.
 - Vibration fungerar inte på iPhone (Safari saknar Vibration API).

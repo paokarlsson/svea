@@ -19,19 +19,19 @@ test('flera svar och ansikten per spel', () => {
   a = choose(a, 'bast', 'gator');
   assert.deepEqual(a.bast, ['orter']);
   a = choose(a, 'kul', 5, 'passa');
-  a = choose(a, 'kul', 3, 'pussel');
-  a = choose(a, 'kul', 3, 'pussel');
+  a = choose(a, 'kul', 3, 'kort');
+  a = choose(a, 'kul', 3, 'kort');
   assert.deepEqual(a.kul, { passa: 5 });
 });
 
 test('räknar besvarade frågor', () => {
   let a = emptyAnswers();
   assert.equal(answeredCount(a), 0);
-  a = choose(a, 'kul', 4, 'resa');
+  a = choose(a, 'kul', 4, 'kort');
   a = choose(a, 'trakig', 'zoomen');
   a = { ...a, bugg: '   ' };
   assert.equal(answeredCount(a), 2);
-  a = { ...a, bugg: 'Pusslet hängde sig' };
+  a = { ...a, bugg: 'Korten hängde sig' };
   assert.equal(answeredCount(a), 3);
 });
 
@@ -45,7 +45,7 @@ test('texten tar med alla frågor och svar', () => {
   for (const q of QUESTIONS) assert.ok(text.includes(q.title), q.title);
   for (const g of GAMES) assert.ok(text.includes(`- ${g.title}:`), g.title);
   assert.match(text, /Passa kartan: 🤩 Jättekul \(5 av 5\)/);
-  assert.match(text, /Resan norrut: inte spelat/);
+  assert.match(text, /Pluggkort: inte spelat/);
   assert.match(text, /Detektiven/);
   assert.match(text, /För fort/);
   assert.match(text, /Skåne försvann/);
