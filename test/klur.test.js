@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildGeo, parsePath, hitTest, inRings, distToRings, insideCrop, mapSvg, shapeSvg, areaOf } from '../js/klur-map.js';
-import { buildWorld, makePuzzle, makeRoute, isRight, lettersOf, hiddenSpan, twistFor, TYPE_IDS, TWISTS } from '../js/klur-puzzles.js';
+import { buildWorld, makePuzzle, isRight, lettersOf, hiddenSpan, twistFor, TYPE_IDS, TWISTS } from '../js/klur-puzzles.js';
 import { GATOR, ORDMATTE, GOMDA, MONSTER, INLAND, TYPES, CITIES } from '../js/klur-data.js';
 
 const data = JSON.parse(readFileSync(new URL('../data/sverige.json', import.meta.url)));
@@ -570,21 +570,4 @@ test('skuggan: på högsta nivån väljer man bland fyra olika skuggor', () => {
   const kinds = new Set();
   for (const p of many('skuggan')) kinds.add(p.answer.kind);
   assert.deepEqual([...kinds].sort(), ['choice', 'shapes']);
-});
-
-// ---------- Resan norrut ----------
-
-test('resan går genom grannlandskap från Skåne till Lappland', () => {
-  const rng = seeded(3);
-  const routes = new Set();
-  for (let i = 0; i < 50; i++) {
-    const route = makeRoute(world, rng, 15);
-    assert.equal(route.length, 15);
-    assert.equal(route[0], 'Skåne');
-    assert.equal(route[14], 'Lappland');
-    assert.equal(new Set(route).size, 15);
-    for (let k = 1; k < route.length; k++) assert.ok(geo.byId.get(route[k]).neighbors.includes(route[k - 1]), route.join(' → '));
-    routes.add(route.join());
-  }
-  assert.ok(routes.size > 10, 'vägen ska variera');
 });

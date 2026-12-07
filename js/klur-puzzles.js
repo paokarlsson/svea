@@ -1453,26 +1453,3 @@ export function isRight(puzzle, given) {
   if (a.kind === 'map') return a.accept ? a.accept.includes(given) : given === a.target;
   return Array.isArray(given) && given.length === a.targets.length && a.targets.every((x) => given.includes(x));
 }
-
-// ---------- Resan norrut ----------
-
-// En slumpad väg genom grannlandskap från Skåne till Lappland med exakt
-// så många stopp som resan har.
-export function makeRoute(world, rng = Math.random, stops = 15) {
-  const nb = (id) => world.info.get(id).neighbors;
-  for (let tries = 0; tries < 500; tries++) {
-    const path = ['Skåne'];
-    const walk = () => {
-      if (path.length === stops) return path[path.length - 1] === 'Lappland';
-      for (const next of shuffle(rng, nb(path[path.length - 1]))) {
-        if (path.includes(next) || (next === 'Lappland' && path.length !== stops - 1)) continue;
-        path.push(next);
-        if (walk()) return true;
-        path.pop();
-      }
-      return false;
-    };
-    if (walk()) return path;
-  }
-  return ['Skåne', 'Småland', 'Östergötland', 'Södermanland', 'Uppland', 'Västmanland', 'Dalarna', 'Gästrikland', 'Hälsingland', 'Medelpad', 'Härjedalen', 'Jämtland', 'Ångermanland', 'Västerbotten', 'Lappland'];
-}

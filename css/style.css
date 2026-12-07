@@ -582,20 +582,9 @@ body[data-screen='klur-wrong'] {
   transform: rotate(-1deg);
 }
 
-.klur-card.resa {
+.klur-card.kort {
   background: var(--lilac);
   transform: rotate(0.8deg);
-}
-
-.klur-card.pussel {
-  background: var(--mint);
-  transform: rotate(-0.6deg);
-}
-
-.klur-mini svg {
-  display: block;
-  width: 44px;
-  height: 88px;
 }
 
 .klur-h {
@@ -613,12 +602,6 @@ body[data-screen='klur-wrong'] {
   font-size: 0.95rem;
 }
 
-.pz-clock {
-  padding: 4px 12px;
-  font-size: 1rem;
-  white-space: nowrap;
-}
-
 .topbar .pause {
   flex-shrink: 0;
   color: var(--ink);
@@ -631,25 +614,6 @@ body[data-screen='klur-wrong'] {
   font: inherit;
   font-weight: 900;
   font-size: 0.9rem;
-}
-
-.klur-timer {
-  height: 14px;
-  border: var(--line);
-  border-radius: 999px;
-  background: var(--paper);
-  overflow: hidden;
-}
-
-.klur-timer i {
-  display: block;
-  height: 100%;
-  background: var(--mint);
-  transform-origin: left center;
-}
-
-.klur-timer i.low {
-  background: var(--coral);
 }
 
 .klur-stage {
@@ -1037,27 +1001,6 @@ body[data-screen='klur-wrong'] {
   pointer-events: none;
 }
 
-.kmap .trail {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2px;
-  stroke-dasharray: 4 4;
-}
-
-.kmap .stop {
-  fill: var(--paper);
-  stroke: var(--ink);
-  stroke-width: 1.5px;
-}
-
-.kmap .stop.done {
-  fill: var(--ink);
-}
-
-.kmap .stop.here {
-  fill: var(--coral);
-}
-
 .klur-pick {
   cursor: crosshair;
 }
@@ -1236,35 +1179,7 @@ body[data-screen='klur-wrong'] {
   max-height: 38dvh;
 }
 
-.klur-strip {
-  display: flex;
-  justify-content: center;
-  gap: 4px;
-}
-
-.klur-strip i {
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--ink);
-  border-radius: 50%;
-  background: var(--paper);
-}
-
-.klur-strip i.done {
-  background: var(--ink);
-}
-
-.klur-strip i.here {
-  background: var(--coral);
-  transform: scale(1.25);
-}
-
-.klur-where {
-  text-align: center;
-  font-size: 1.05rem;
-}
-
-/* Resans start och mål */
+/* Rubriken på Pluggkortens och Tyck tills skärmar */
 
 .klur-big {
   font-family: var(--display);
@@ -1278,251 +1193,147 @@ body[data-screen='klur-wrong'] {
   transform: rotate(-2deg);
 }
 
-.klur-duo {
-  display: grid;
-  grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
-  align-items: center;
+/* Pluggkort */
+
+.kort-start {
   gap: 14px;
-  width: 100%;
-  text-align: left;
 }
 
-.klur-side {
+.kort-lead {
+  font-size: 1.05rem;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.kort-topics {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  width: 100%;
 }
 
-.klur-side .lead {
-  font-size: 1.25rem;
-  line-height: 1.2;
-}
-
-.klur-rules {
-  margin: 0;
-  padding: 10px 12px 10px 28px;
+.kort-topic {
+  font: inherit;
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  grid-template-areas: 'check name' 'check bar' 'check info';
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 4px;
+  width: 100%;
+  padding: 10px 14px;
   border: var(--line);
   border-radius: var(--radius);
   background: var(--paper);
-  font-size: 0.98rem;
-  line-height: 1.3;
+  color: var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  text-align: left;
+  cursor: pointer;
 }
 
-.klur-toggle {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+.kort-topic[aria-pressed='true'] {
+  background: var(--cat);
 }
 
-.klur-toggle .count {
-  min-height: 44px;
-  font-size: 1.05rem;
+.kort-topic[aria-pressed='false'] {
+  opacity: 0.6;
+  box-shadow: none;
 }
 
-.klur-intro {
+.kort-check {
+  grid-area: check;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 20px;
-}
-
-.klur-intro .back {
-  position: absolute;
-  top: max(16px, env(safe-area-inset-top));
-  left: 16px;
-}
-
-.klur-done {
-  gap: 14px;
-}
-
-.klur-done .klur-side .btn.big {
-  min-height: 60px;
+  width: 34px;
+  height: 34px;
+  border: var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  font-family: var(--display);
   font-size: 1.4rem;
 }
 
-/* Sverigepusslet */
-
-.pz-menu .chooser {
-  max-width: none;
+.kort-tname {
+  grid-area: name;
+  font-family: var(--display);
+  font-size: 1.35rem;
+  line-height: 1;
 }
 
-.pz-boards {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.pz-boards .count {
-  min-height: 58px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.15rem;
-  line-height: 1.05;
-}
-
-.pz-boards .count small {
-  font-family: var(--body);
-  font-weight: 800;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.klur-pussel {
-  height: 100vh;
-  height: 100dvh;
-  gap: 10px;
-}
-
-.pz-board {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  border: var(--line);
-  border-radius: var(--radius);
-  background: #d4f0ff;
-  box-shadow: var(--shadow);
+.kort-bar {
+  grid-area: bar;
+  height: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
   overflow: hidden;
 }
 
-.pz-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
+.kort-bar i {
+  display: block;
   height: 100%;
+  background: var(--ink);
+}
+
+.kort-tinfo {
+  grid-area: info;
+  font-size: 0.9rem;
+  font-weight: 900;
+}
+
+.kort-play .klur-mapbox.kort-show .kmap {
+  max-height: 42dvh;
+}
+
+/* Hela Sverige är smalt: rutan krymper till kartans bredd. */
+.kort-play .klur-mapbox.tallmap:not(.klur-pick) {
+  width: auto;
+  max-width: 100%;
+}
+
+.kort-play .klur-mapbox.tallmap:not(.klur-pick) .kmap {
+  width: auto;
+  height: 48dvh;
   max-height: none;
 }
 
-.pz-other {
-  fill: #eef3f5;
-  stroke: #b9c4c9;
-  stroke-width: 1px;
+.kort-play.is-reveal .klur-mapbox.tallmap:not(.klur-pick) .kmap {
+  height: 42dvh;
 }
 
-.pz-edge {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 5px;
-  stroke-linejoin: round;
+.kort-play .klur-reveal .klur-mapbox.tallmap .kmap {
+  height: 36dvh;
 }
 
-.pz-slot {
-  fill: #ffffff;
-  stroke: #ffffff;
-  stroke-width: 1px;
+.kort-play .klur-pick.tallmap .kmap {
+  max-height: 66dvh;
 }
 
-.pz-slot.lined {
-  stroke: #b5bfc4;
-  stroke-width: 1.2px;
-}
-
-.pz-in {
-  stroke: var(--ink);
-  stroke-width: 1.5px;
-  stroke-linejoin: round;
-}
-
-.pz-in.fresh {
-  animation: pz-drop 0.4s ease-out;
-}
-
-@keyframes pz-drop {
-  from { opacity: 0.1; }
-}
-
-.pz-lake {
-  fill: #3f9dea;
-  stroke: var(--ink);
-  stroke-width: 1px;
-  pointer-events: none;
-}
-
-.pz-ghost {
-  pointer-events: none;
-}
-
-.pz-ghost .pz-in {
-  stroke-width: 2.5px;
-  opacity: 0.92;
-  filter: drop-shadow(3px 4px 0 rgba(0, 0, 0, 0.3));
-}
-
-.pz-toast {
-  min-height: 1.4em;
+.kort-given,
+.kort-note {
   text-align: center;
-  font-family: var(--display);
-  font-size: 1.15rem;
-}
-
-.pz-toast.pop {
-  animation: pop 0.25s ease-out;
-}
-
-.pz-tray {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding: 0 4px 4px 0;
-}
-
-.pz-piece {
-  font: inherit;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 6px 4px 4px;
-  border: var(--line);
-  border-radius: 14px;
-  background: var(--paper);
-  box-shadow: 3px 3px 0 var(--ink);
-  color: var(--ink);
-  touch-action: none;
-  cursor: grab;
-}
-
-.pz-piece .kshape {
-  width: 56px;
-  height: 56px;
-  pointer-events: none;
-}
-
-.pz-piece .kshape path {
-  stroke: var(--ink);
-  stroke-width: 2.4;
-  stroke-linejoin: round;
-}
-
-.pz-piece span {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.78rem;
+  font-size: 1.05rem;
   font-weight: 900;
-  line-height: 1.1;
-  pointer-events: none;
 }
 
-.pz-piece.lifted {
-  opacity: 0.35;
+.kort-note {
+  color: var(--muted);
 }
 
-.pz-piece.nope {
-  animation: shake 0.4s;
+.kmap .lbl.part {
+  fill: rgba(0, 0, 0, 0.55);
+  stroke-width: 0.18em;
 }
 
-.pz-empty {
-  min-height: 84px;
-  border: 3px dashed rgba(0, 0, 0, 0.22);
-  border-radius: 14px;
+.kort-paus,
+.kort-klart {
+  gap: 14px;
 }
 
-.pz-hint {
-  text-align: center;
-  font-size: 0.95rem;
+.kort-paus .btn.big,
+.kort-klart .btn.big {
+  min-height: 60px;
 }
 
 /* Detektiven har ledtrådar ovanför kartan: håll kartan lite lägre så att allt får plats. */

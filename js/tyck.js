@@ -10,8 +10,7 @@ const STORE = 'kluriga-kartan:tyck';
 
 export const GAMES = [
   { id: 'passa', title: 'Passa kartan' },
-  { id: 'resa', title: 'Resan norrut' },
-  { id: 'pussel', title: 'Sverigepusslet' },
+  { id: 'kort', title: 'Pluggkort' },
 ];
 
 export const FACES = [
@@ -51,13 +50,13 @@ export const QUESTIONS = [
     ],
   },
   {
-    id: 'dra',
+    id: 'kort',
     kind: 'one',
-    title: 'Gick det lätt att dra pusselbitarna?',
+    title: 'Korten du missade i Pluggkort kom tillbaka …',
     options: [
-      { v: 'ja', text: 'Ja, lätt' },
-      { v: 'pilligt', text: 'Lite pilligt' },
-      { v: 'nej', text: 'Nej, det krånglade' },
+      { v: 'tjat', text: 'För ofta' },
+      { v: 'lagom', text: 'Lagom' },
+      { v: 'sallan', text: 'För sällan' },
     ],
   },
   {
